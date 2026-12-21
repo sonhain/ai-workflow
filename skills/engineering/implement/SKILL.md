@@ -15,8 +15,8 @@ ambiguous, ask.
 Work on a dedicated branch, or a git worktree when running parallel tasks.
 
 Read `docs/specs/<task>.md` and, when present, `docs/specs/<task>.plan.md`.
-If size L, also read `docs/specs/<task>.state.md` and
-`docs/obligations.md`.
+Size **S** skips obligation ceremony. Size **L** also reads
+`docs/specs/<task>.state.md` and `docs/obligations.md`.
 
 Execute the plan task by task:
 
@@ -29,13 +29,6 @@ Superpowers-style TDD for higher-risk work.
 
 If something is not in the spec, stop and ask. Do not guess.
 
-If `docs/obligations.md` exists, or this work continues behavior accepted
-in an earlier session, call the Skill tool with `long-horizon-coding`.
-Re-run every active obligation check before claiming done. Update
-`docs/obligations.md` in the same commit as the code change. Never edit a
-red obligation's test expectation unless the requirement itself changed in
-this unit and the record says so.
-
 ## Size L
 
 1. Split into phases. At the end of each phase, write state to
@@ -43,6 +36,8 @@ this unit and the record says so.
    then start a fresh chat that reads that state file.
 2. Use a Ralph Loop (loop until tests pass) only for well-tested, low-risk
    mechanical work: bulk migrations, adding tests, mechanical refactors.
+3. Call the Skill tool with `long-horizon-coding` when
+   `docs/obligations.md` exists.
 
 Use [state-template.md](./state-template.md) for the state file.
 

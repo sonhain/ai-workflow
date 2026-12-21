@@ -19,7 +19,7 @@
 - Không sửa ngoài phạm vi spec. Gặp điều không rõ thì dừng và hỏi.
 - Mỗi task một nhánh, commit nhỏ, viết test trước.
 - Spec / plan / state: `docs/specs/<task>.md`, `.plan.md`, `.state.md`.
-- Obligation record: `docs/obligations.md`. Chạy lại mọi obligation `active` trước khi báo xong.
+- Obligation record: `docs/obligations.md`. Size S bỏ qua ceremony. Size M/L: spec ghi adds/revises/retires; `/verify` chạy obligation `active`; `/compound` cập nhật record trong commit cuối.
 - Trước khi dừng giữa chừng/handoff, cập nhật `docs/checkpoint.md`.
 - Skill source of truth là `skills/`. Plugin manifests phải liệt kê đủ mọi skill.
 

@@ -8,7 +8,12 @@ disable-model-invocation: true
 
 Use Plan Mode. Do not write code.
 
-1. Read `docs/specs/<task>.md` and the relevant code.
+1. Read `docs/specs/<task>.md` and the relevant code. If Step 1 was
+   skipped, or the spec has no obligations section, and the task is size
+   **M** (touching existing modules) or **L**: read `docs/obligations.md`
+   when present and add to the spec which obligations this task **adds**,
+   **revises** (`revised by O-n`), or **retires** (`retired by O-n`).
+   Size S skips this.
 2. Break the work into small tasks, each 5 to 30 minutes.
 3. For each task, name the files to modify and the test that proves it is
    done.

@@ -15,9 +15,20 @@ human and agent call:
 
 Report static/lint, build, tests, and runtime as separate stages.
 
-If `docs/obligations.md` exists, also re-run every `active` obligation
-check. Call the Skill tool with `long-horizon-coding` when that record is
-in play.
+## Size S
+
+Run the verify command only. Skip obligation ceremony.
+
+## Size M/L
+
+If `docs/obligations.md` exists:
+
+1. Call the Skill tool with `long-horizon-coding`.
+2. Re-run every `active` obligation check.
+3. Do **not** "fix" a red obligation by editing test expectations unless
+   the spec explicitly revised or retired that requirement.
+4. Report **Retained functionality** and **Conformance** separately, each
+   with a denominator.
 
 ## Gate
 

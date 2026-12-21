@@ -115,6 +115,13 @@ stale rules.
 Imported skills such as `/grill-with-docs`, `/tdd`, `/code-review`,
 `/to-spec`, and `/long-horizon-coding` remain available as building blocks.
 
+**Automatic S vs M/L obligations:** size S stays fast and skips obligation
+ceremony. For size M (existing modules) and size L, `/grill-to-doc` or
+`/plan` lists adds/revises/retires in the spec, `/verify` re-runs active
+checks and reports retained functionality and conformance, and `/compound`
+updates `docs/obligations.md` in the final commit. You do not need to
+invoke `/long-horizon-coding` by hand for that path.
+
 For multi-session work, keep `docs/obligations.md` and `docs/checkpoint.md`
 in the repo. Report **retained functionality** and **conformance** as
 separate ratios with denominators.

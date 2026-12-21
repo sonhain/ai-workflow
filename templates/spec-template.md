@@ -20,3 +20,9 @@
 ## Related files / modules
 
 - `path/to/module` — <why it matters>
+
+## Obligations (size M/L)
+
+- Adds: <new behavior + check, or none>
+- Revises: <O-n revised by O-m, or none>
+- Retires: <O-n retired by O-m, or none>

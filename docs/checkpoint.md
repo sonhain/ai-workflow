@@ -10,22 +10,22 @@
 
 ## What Changed
 
-- Canonical Steps 0-7 workflow encoded in skills, docs, templates, and
-  plugin manifests.
+- Wired long-horizon obligation touchpoints into Steps 1, 3/4, and 7.
+  Size S stays ceremony-free.
 
 ## Obligation Table State
 
-- Active: O-1 through O-7
-- Added / Revised / Retired in this unit: O-7 added
-- Retained functionality: 7/7
-- Conformance: 7/7
+- Active: O-1 through O-8
+- Added / Revised / Retired in this unit: O-8 added
+- Retained functionality: 8/8
+- Conformance: 8/8
 
 ## Verification Stages
 
-- Static / lint: `python3 scripts/check-skills.py` passed (37 SKILL.md + manifests)
+- Static / lint: `python3 scripts/check-skills.py` passed
 - Build: not applicable
 - Unit / integration tests: `bash scripts/test-install.sh` passed
-- Runtime: `npx skills@latest add /workspace --list` found 37 skills
+- Runtime: not applicable
 
 ## Failing Checks
 

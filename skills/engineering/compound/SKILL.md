@@ -28,9 +28,10 @@ file or skill.
 6. Update `docs/specs/<task>.md` to match the actual code, or delete it if
    it no longer has value. Also clean up `.plan.md` and `.state.md` when
    they are no longer needed.
-7. If `docs/obligations.md` exists, add or revise obligations for any newly
-   accepted behavior, in the same commit as the lesson when the lesson
-   changes required behavior.
+7. Size **S** skips obligation updates. For size **M/L**, update
+   `docs/obligations.md` in the same final commit: add newly accepted
+   obligations, each with a concrete check command, and apply any
+   `revised by` / `retired by` status updates from the spec.
 
 ## Hygiene
 

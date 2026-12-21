@@ -1,7 +1,7 @@
 {
   "name": "ai-workflow",
   "displayName": "AI Workflow",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Canonical 0-7 hybrid AI coding workflow plus composable engineering and productivity skills.",
   "author": {
     "name": "Son Nguyen Hai"

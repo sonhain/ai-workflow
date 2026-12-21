@@ -11,3 +11,9 @@ Xem `templates/spec-template.md`. Lưu spec sống tại `docs/specs/<task>.md`.
 ## Risks
 
 ## Related files / modules
+
+## Obligations (size M/L)
+
+- Adds:
+- Revises:
+- Retires:

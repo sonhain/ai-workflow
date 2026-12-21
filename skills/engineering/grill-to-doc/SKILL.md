@@ -25,6 +25,14 @@ Write a concise spec, one page max, to `docs/specs/<task>.md` covering:
 
 Use [spec-template.md](./spec-template.md) as the starting shape.
 
+## Obligations (size M/L)
+
+Size S skips this. For size **M** when the task touches existing modules,
+and for every size **L** task: if `docs/obligations.md` exists, read it
+and list in the spec, before any code is written, which obligations this
+task **adds**, **revises** (`revised by O-n`), or **retires**
+(`retired by O-n`).
+
 ## Gate
 
 Every acceptance criterion must be translatable into a concrete test. If it
