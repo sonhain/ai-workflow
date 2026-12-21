@@ -1,6 +1,9 @@
 # Temporary AI task plans (keep .gitkeep)
 .ai/plans/*.md
 
+# Swarm worker checkouts
+.worktrees/
+
 # Installer / local skill copies
 .cursor/skills/
 .agents/skills/
