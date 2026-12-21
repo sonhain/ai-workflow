@@ -1,0 +1,3 @@
+interface:
+  display_name: "Long-Horizon Coding"
+  short_description: "Keep accepted behavior working across sessions"

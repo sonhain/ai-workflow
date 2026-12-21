@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ask Workflow"
+  short_description: "Route a task to the right skill"
+policy:
+  allow_implicit_invocation: false

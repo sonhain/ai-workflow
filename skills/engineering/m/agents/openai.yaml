@@ -1,0 +1,5 @@
+interface:
+  display_name: "M"
+  short_description: "Size M: gated Steps 1-7"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Setup AI Workflow"
+  short_description: "Configure a repo for the workflow"
+policy:
+  allow_implicit_invocation: false

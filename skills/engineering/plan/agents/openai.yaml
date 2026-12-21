@@ -1,0 +1,5 @@
+interface:
+  display_name: "Plan"
+  short_description: "Write a 5-30 minute task plan"
+policy:
+  allow_implicit_invocation: false

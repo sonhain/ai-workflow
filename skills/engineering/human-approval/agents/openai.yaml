@@ -1,0 +1,5 @@
+interface:
+  display_name: "Human Approval"
+  short_description: "Wait for human diff and flow check"
+policy:
+  allow_implicit_invocation: false

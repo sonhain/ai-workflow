@@ -1,6 +1,14 @@
 # Temporary AI task plans (keep .gitkeep)
 .ai/plans/*.md
 
+# Installer / local skill copies
+.cursor/skills/
+.agents/skills/
+
+# Python
+__pycache__/
+*.pyc
+
 # OS junk
 .DS_Store
 Thumbs.db

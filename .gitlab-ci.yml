@@ -1,12 +1,15 @@
-# GitLab CI — dùng chung một lệnh verify với local agent
+# GitLab CI: same verify gate as local `make verify`.
 stages:
   - verify
 
 verify:
   stage: verify
+  image: python:3.12-bookworm
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends make
+    - pip install --no-cache-dir pyyaml
   script:
-    # Next.js / NestJS: chạy make verify hoặc pnpm verify
-    # Go / Gin: giữ nguyên make verify sau khi bật recipe Go trong Makefile
     - make verify

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Independent Review"
+  short_description: "Review spec and diff without editing"
+policy:
+  allow_implicit_invocation: false

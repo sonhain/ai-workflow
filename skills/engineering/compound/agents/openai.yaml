@@ -1,0 +1,5 @@
+interface:
+  display_name: "Compound"
+  short_description: "Turn session mistakes into durable rules"
+policy:
+  allow_implicit_invocation: false

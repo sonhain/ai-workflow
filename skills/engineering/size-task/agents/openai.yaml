@@ -1,0 +1,5 @@
+interface:
+  display_name: "Size Task"
+  short_description: "Triage a task as S, M, or L"
+policy:
+  allow_implicit_invocation: false
