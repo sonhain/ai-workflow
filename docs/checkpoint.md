@@ -10,22 +10,22 @@
 
 ## What Changed
 
-- Added `/s`, `/m`, and `/l` size shortcuts and registered them in plugin
-  manifests (40 skills, version 1.2.0).
+- Added Google Antigravity plugin manifest, installer targets, validation,
+  and README install docs. Manifests bumped to 1.3.0.
 
 ## Obligation Table State
 
-- Active: O-1 through O-9
-- Added / Revised / Retired in this unit: O-9 added
-- Retained functionality: 9/9
-- Conformance: 9/9
+- Active: O-1 through O-10
+- Added / Revised / Retired in this unit: O-10 added
+- Retained functionality: 10/10
+- Conformance: 10/10
 
 ## Verification Stages
 
-- Static / lint: `python3 scripts/check-skills.py` passed (40 SKILL.md)
+- Static / lint: `python3 scripts/check-skills.py` passed
 - Build: not applicable
 - Unit / integration tests: `bash scripts/test-install.sh` passed
-- Runtime: `npx skills@latest add /workspace --list` found 40 skills
+- Runtime: not applicable
 
 ## Failing Checks
 

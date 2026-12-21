@@ -2,8 +2,8 @@
 
 A portable, reusable Agent Skills repository for daily engineering work.
 Install it as a plugin (auto-updating) or copy the skill files into any
-project and use it with Cursor, Claude Code, Codex, GitHub Copilot, and
-other Agent Skills-compatible tools.
+project and use it with Cursor, Claude Code, Codex, GitHub Copilot,
+Google Antigravity, and other Agent Skills-compatible tools.
 
 ## Quick start
 
@@ -200,6 +200,29 @@ Then, once, add to `~/.copilot/settings.json` if you want automatic updates:
 In VS Code, run **Chat: Install Plugin From Source** and enter
 `https://github.com/sonhain/ai-workflow`.
 
+### Google Antigravity
+
+```bash
+agy plugin install https://github.com/sonhain/ai-workflow
+```
+
+Manual plugin folder:
+
+- Workspace: `.agents/plugins/ai-workflow`
+- Global: `~/.gemini/config/plugins/ai-workflow`
+
+Direct skills install (no plugin):
+
+```bash
+make install-antigravity
+make install-antigravity PROJECT=1 TARGET=/path/to/project
+```
+
+That copies skills to `~/.gemini/config/skills/` globally, or to
+`<workspace>/.agents/skills/` for a project install. The repository ships
+`.antigravity-plugin/plugin.json`, which points Antigravity at
+`skills/engineering` and `skills/productivity`.
+
 ## Manual installation (editable files)
 
 Use this route when you want to edit skill files in the project. Do not
@@ -226,6 +249,8 @@ From a clone of this repository:
 bash scripts/install.sh --target /path/to/project --dest all
 bash scripts/install.sh --target /path/to/project --dest cursor --skills grill-with-docs,implement,tdd
 bash scripts/install.sh --global --dest cursor
+bash scripts/install.sh --dest antigravity
+bash scripts/install.sh --dest antigravity --project --target /path/to/project
 ```
 
 ```powershell
@@ -246,7 +271,9 @@ Destinations:
 | `cursor` | `.cursor/skills/` | `~/.cursor/skills/` |
 | `claude` | `.claude/skills/` | `~/.claude/skills/` |
 | `agents` | `.agents/skills/` | `~/.agents/skills/` |
-| `all` | all three | all three |
+| `codex` / `copilot` | `.agents/skills/` | `~/.agents/skills/` |
+| `antigravity` | `.agents/skills/` with `--project` | `~/.gemini/config/skills/` |
+| `all` | cursor + claude + agents | cursor + claude + agents |
 
 You can also copy `skills/engineering/<name>/` or
 `skills/productivity/<name>/` into those folders by hand. Copy the whole
@@ -382,6 +409,7 @@ reached by the agent when the task fits.
 
 ```text
 .
+├── .antigravity-plugin/      # Google Antigravity plugin manifest
 ├── .claude-plugin/           # Claude Code / Codex / Copilot plugin + marketplace
 ├── .cursor-plugin/           # Cursor plugin + marketplace
 ├── skills/

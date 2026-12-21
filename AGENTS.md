@@ -25,7 +25,8 @@ Imported `mattpocock/skills` remain composable building blocks.
 ## Verify
 
 Run `make verify` before claiming done. It validates every `SKILL.md`, the
-plugin and marketplace manifests, and smoke-tests the Bash installer.
+plugin and marketplace manifests (Cursor, Claude, Antigravity), and
+smoke-tests the Bash installer.
 
 ## Invocation
 

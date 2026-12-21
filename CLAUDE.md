@@ -23,7 +23,7 @@ Shortcuts: `/s`, `/m`, `/l`. `/size-task` points at those commands.
 - Spec / plan / state: `docs/specs/<task>.md`, `.plan.md`, `.state.md`.
 - Obligation record: `docs/obligations.md`. Size S bỏ qua ceremony. Size M/L: spec ghi adds/revises/retires; `/verify` chạy obligation `active`; `/compound` cập nhật record trong commit cuối.
 - Trước khi dừng giữa chừng/handoff, cập nhật `docs/checkpoint.md`.
-- Skill source of truth là `skills/`. Plugin manifests phải liệt kê đủ mọi skill.
+- Skill source of truth là `skills/`. Plugin manifests (`.cursor-plugin/`, `.claude-plugin/`, `.antigravity-plugin/`) phải liệt kê đủ mọi skill và cùng version.
 
 ## Verify
 

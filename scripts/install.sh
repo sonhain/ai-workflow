@@ -11,14 +11,17 @@ DEST="all"
 MODE="copy"
 SELECTED=""
 LIST_ONLY=0
+PROJECT=0
 
 usage() {
 	cat <<'EOF'
 Usage: scripts/install.sh [options]
 
   --target DIR       Project root to install into (default: current directory)
-  --dest NAME        cursor | claude | agents | all (default: all)
+                     Use --target antigravity as a shortcut for --dest antigravity
+  --dest NAME        cursor | claude | agents | codex | copilot | antigravity | all
   --global           Install into the user home skill directories
+  --project          For antigravity, install into <workspace>/.agents/skills
   --skills LIST      Comma-separated skill names (default: all promoted skills)
   --link             Symlink instead of copy (Unix; falls back to copy)
   --list             Print available skill names and exit
@@ -27,14 +30,21 @@ Usage: scripts/install.sh [options]
 Examples:
   scripts/install.sh --target /path/to/project --dest cursor
   scripts/install.sh --global --dest claude --skills grill-with-docs,implement
+  scripts/install.sh --dest antigravity
+  scripts/install.sh --dest antigravity --project --target /path/to/project
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--target)
-			TARGET="$2"
-			shift 2
+			if [[ "$2" == "antigravity" ]]; then
+				DEST="antigravity"
+				shift 2
+			else
+				TARGET="$2"
+				shift 2
+			fi
 			;;
 		--dest)
 			DEST="$2"
@@ -42,6 +52,10 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--global)
 			SCOPE="global"
+			shift
+			;;
+		--project)
+			PROJECT=1
 			shift
 			;;
 		--skills)
@@ -104,7 +118,18 @@ add_dest() {
 	dest_dirs+=("$1")
 }
 
-if [[ "$SCOPE" == "global" ]]; then
+case "$DEST" in
+	codex|copilot) DEST="agents" ;;
+esac
+
+if [[ "$DEST" == "antigravity" ]]; then
+	if [[ "$PROJECT" -eq 1 ]]; then
+		TARGET="$(cd "$TARGET" && pwd)"
+		add_dest "$TARGET/.agents/skills"
+	else
+		add_dest "$HOME/.gemini/config/skills"
+	fi
+elif [[ "$SCOPE" == "global" ]]; then
 	case "$DEST" in
 		cursor) add_dest "$HOME/.cursor/skills" ;;
 		claude) add_dest "$HOME/.claude/skills" ;;

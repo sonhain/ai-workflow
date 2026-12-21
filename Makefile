@@ -1,4 +1,4 @@
-.PHONY: verify check-skills install test-install list-skills
+.PHONY: verify check-skills install install-antigravity test-install list-skills
 
 # This repository's verify gate: skill/plugin validation + installer smoke test.
 # Adopting projects should replace this recipe with their own lint/test/build.
@@ -19,6 +19,15 @@ TARGET ?= .
 DEST ?= all
 install:
 	bash scripts/install.sh --target "$(TARGET)" --dest "$(DEST)"
+
+# Antigravity skills: global ~/.gemini/config/skills by default.
+# Project install: make install-antigravity PROJECT=1 TARGET=/path/to/project
+install-antigravity:
+ifeq ($(PROJECT),1)
+	bash scripts/install.sh --dest antigravity --project --target "$(TARGET)"
+else
+	bash scripts/install.sh --dest antigravity
+endif
 
 # Adopting-project verify examples (do not enable here):
 # Next.js / NestJS:

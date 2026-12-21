@@ -49,6 +49,24 @@ CURSOR_MARKETPLACE_PLUGIN_KEYS = {
 	"description",
 	"minClientVersions",
 }
+ANTIGRAVITY_PLUGIN_KEYS = {
+	"$schema",
+	"name",
+	"displayName",
+	"description",
+	"version",
+	"disabled",
+	"logo",
+	"suggestedPrompts",
+	"skills",
+	"author",
+	"homepage",
+	"repository",
+	"license",
+	"keywords",
+	"extensions",
+}
+ANTIGRAVITY_NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
 def parse_frontmatter(raw: str) -> dict:
@@ -266,6 +284,75 @@ def check_marketplace_manifest(
 			)
 
 
+def skills_under_bucket(bucket: Path) -> set[str]:
+	found: set[str] = set()
+	if not bucket.is_dir():
+		return found
+	for skill_md in bucket.glob("*/SKILL.md"):
+		found.add(str(skill_md.parent.relative_to(ROOT)).replace("\\", "/"))
+	return found
+
+
+def check_antigravity_manifest(failures: list[str]) -> str | None:
+	path = ROOT / ".antigravity-plugin" / "plugin.json"
+	data = load_json(path, failures)
+	if data is None:
+		return None
+	where = str(path.relative_to(ROOT))
+	extra = sorted(set(data) - ANTIGRAVITY_PLUGIN_KEYS)
+	if extra:
+		failures.append(f"{where}: unsupported keys {extra}")
+	name = require_string(data, "name", where, failures)
+	if name and not ANTIGRAVITY_NAME_RE.match(name):
+		failures.append(f"{where}: `name` must match ^[a-z0-9]+(-[a-z0-9]+)*$")
+	require_string(data, "displayName", where, failures)
+	require_string(data, "description", where, failures)
+	version = require_string(data, "version", where, failures)
+	schema = data.get("$schema")
+	if schema != "https://antigravity.google/schemas/v1/plugin.json":
+		failures.append(f"{where}: `$schema` must be the official v1 plugin schema")
+	prompts = data.get("suggestedPrompts")
+	if not isinstance(prompts, list) or not prompts:
+		failures.append(f"{where}: `suggestedPrompts` must be a non-empty array")
+	elif len(prompts) > 3:
+		failures.append(f"{where}: `suggestedPrompts` allows at most 3 items")
+	else:
+		for index, prompt in enumerate(prompts):
+			if not isinstance(prompt, str) or not prompt.strip():
+				failures.append(f"{where}: suggestedPrompts[{index}] must be a non-empty string")
+	author = data.get("author")
+	if not isinstance(author, dict) or not isinstance(author.get("name"), str):
+		failures.append(f"{where}: `author.name` is required")
+	elif set(author) - {"name", "email", "url"}:
+		failures.append(f"{where}: `author` allows only `name`, `email`, and `url`")
+	skills_field = data.get("skills")
+	if isinstance(skills_field, str):
+		skill_paths = [skills_field]
+	elif isinstance(skills_field, list) and all(isinstance(item, str) for item in skills_field):
+		skill_paths = skills_field
+	else:
+		failures.append(f"{where}: `skills` must be a string or string array")
+		skill_paths = []
+	listed: set[str] = set()
+	for raw in skill_paths:
+		if Path(raw).is_absolute() or ".." in Path(raw).parts:
+			failures.append(f"{where}: skill path `{raw}` must be relative and stay in the repo")
+			continue
+		resolved = (ROOT / raw).resolve()
+		if not resolved.is_dir():
+			failures.append(f"{where}: skill path `{raw}` does not exist")
+			continue
+		listed |= skills_under_bucket(resolved)
+	discovered = discovered_skill_dirs()
+	missing = sorted(discovered - listed)
+	extra_skills = sorted(listed - discovered)
+	if missing:
+		failures.append(f"{where}: missing skills {missing}")
+	if extra_skills:
+		failures.append(f"{where}: unknown skills {extra_skills}")
+	return version
+
+
 def check_manifests(failures: list[str]) -> None:
 	discovered = discovered_skill_dirs()
 	claude_name, claude_skills = check_plugin_manifest(
@@ -305,6 +392,17 @@ def check_manifests(failures: list[str]) -> None:
 			"plugin name mismatch between .claude-plugin/plugin.json and "
 			".cursor-plugin/plugin.json"
 		)
+	antigravity_version = check_antigravity_manifest(failures)
+	claude_plugin = load_json(ROOT / ".claude-plugin" / "plugin.json", failures)
+	cursor_plugin = load_json(ROOT / ".cursor-plugin" / "plugin.json", failures)
+	versions = {
+		".claude-plugin/plugin.json": None if claude_plugin is None else claude_plugin.get("version"),
+		".cursor-plugin/plugin.json": None if cursor_plugin is None else cursor_plugin.get("version"),
+		".antigravity-plugin/plugin.json": antigravity_version,
+	}
+	unique_versions = {value for value in versions.values() if value}
+	if len(unique_versions) > 1:
+		failures.append(f"plugin version mismatch: {versions}")
 
 
 def main() -> int:
