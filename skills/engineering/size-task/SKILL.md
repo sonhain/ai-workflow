@@ -26,5 +26,5 @@ For size **L**:
 
 - Size: S, M, or L
 - Why that size
-- Exact next skill: `/implement` for S, `/grill-to-doc` for M or L
+- Exact next skill: `/s` for S, `/m` for M, `/l` for L
 - Task slug for `docs/specs/<task>.*`

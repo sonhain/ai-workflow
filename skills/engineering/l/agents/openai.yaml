@@ -1,0 +1,5 @@
+interface:
+  display_name: "L"
+  short_description: "Size L: phased gated Steps 1-7"
+policy:
+  allow_implicit_invocation: false

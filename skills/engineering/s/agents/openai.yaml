@@ -1,0 +1,5 @@
+interface:
+  display_name: "S"
+  short_description: "Size S: implement, verify, compound"
+policy:
+  allow_implicit_invocation: false

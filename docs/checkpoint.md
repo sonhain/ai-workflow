@@ -10,22 +10,22 @@
 
 ## What Changed
 
-- Wired long-horizon obligation touchpoints into Steps 1, 3/4, and 7.
-  Size S stays ceremony-free.
+- Added `/s`, `/m`, and `/l` size shortcuts and registered them in plugin
+  manifests (40 skills, version 1.2.0).
 
 ## Obligation Table State
 
-- Active: O-1 through O-8
-- Added / Revised / Retired in this unit: O-8 added
-- Retained functionality: 8/8
-- Conformance: 8/8
+- Active: O-1 through O-9
+- Added / Revised / Retired in this unit: O-9 added
+- Retained functionality: 9/9
+- Conformance: 9/9
 
 ## Verification Stages
 
-- Static / lint: `python3 scripts/check-skills.py` passed
+- Static / lint: `python3 scripts/check-skills.py` passed (40 SKILL.md)
 - Build: not applicable
 - Unit / integration tests: `bash scripts/test-install.sh` passed
-- Runtime: not applicable
+- Runtime: `npx skills@latest add /workspace --list` found 40 skills
 
 ## Failing Checks
 

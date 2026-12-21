@@ -4,6 +4,8 @@
 
 ## Canonical workflow (Steps 0-7)
 
+Shortcuts: `/s`, `/m`, `/l`. `/size-task` points at those commands.
+
 0. `/size-task` — S: `3 -> 4 -> 7`. M: `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7`. L: same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding`.
 1. `/grill-to-doc` — one question at a time; write `docs/specs/<task>.md`. Gate: every acceptance criterion maps to a test.
 2. `/plan` — save `docs/specs/<task>.plan.md`. Gate: human approves the plan.

@@ -5,6 +5,20 @@ Install it as a plugin (auto-updating) or copy the skill files into any
 project and use it with Cursor, Claude Code, Codex, GitHub Copilot, and
 other Agent Skills-compatible tools.
 
+## Quick start
+
+Type one letter. The shortcut runs the right Steps 0-7 path:
+
+| Command | Size | Path |
+| --- | --- | --- |
+| **`/s`** | Small bug fix, minor UI tweak, under 30 minutes | Step 3 → 4 → 7 |
+| **`/m`** | Normal feature, 1-3 hours | Steps 1 → 7, pause at each gate |
+| **`/l`** | Multi-hour/multi-day, or auth, money, data, multiple modules | Same as `/m`, plus phases, `docs/specs/<task>.state.md`, and obligations |
+
+Resume a size M or L task by running `/m <task>` or `/l <task>` in a fresh
+chat. `/size-task` still classifies the work and points at `/s`, `/m`, or
+`/l`.
+
 This repo unifies:
 
 - The canonical **hybrid AI coding workflow (Steps 0-7)**
@@ -306,9 +320,15 @@ Invocation: **user-invoked** skills run only when you type them
 (`disable-model-invocation: true`). **Model-invoked** skills can also be
 reached by the agent when the task fits.
 
+### Size shortcuts
+
+- **[s](skills/engineering/s/SKILL.md)**: Size S shortcut. Implement, verify, optional compound.
+- **[m](skills/engineering/m/SKILL.md)**: Size M shortcut. Gated Steps 1-7, with resume.
+- **[l](skills/engineering/l/SKILL.md)**: Size L shortcut. Gated Steps 1-7 plus phases and obligations.
+
 ### Canonical Steps 0-7
 
-- **[size-task](skills/engineering/size-task/SKILL.md)**: Step 0. Triage S / M / L.
+- **[size-task](skills/engineering/size-task/SKILL.md)**: Step 0. Triage S / M / L and point at `/s`, `/m`, or `/l`.
 - **[grill-to-doc](skills/engineering/grill-to-doc/SKILL.md)**: Step 1. Interview, then write `docs/specs/<task>.md`.
 - **[plan](skills/engineering/plan/SKILL.md)**: Step 2. Write `docs/specs/<task>.plan.md`.
 - **[implement](skills/engineering/implement/SKILL.md)**: Step 3. Test-first implementation.

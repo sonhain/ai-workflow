@@ -6,8 +6,11 @@ Skills I use daily for code work.
 
 Reachable only when you type them (Claude Code: `disable-model-invocation: true`; Codex: `policy.allow_implicit_invocation: false` in `agents/openai.yaml`).
 
+- **[s](./s/SKILL.md)**: Size S shortcut. Implement, verify, optional compound.
+- **[m](./m/SKILL.md)**: Size M shortcut. Gated Steps 1-7, with resume.
+- **[l](./l/SKILL.md)**: Size L shortcut. Gated Steps 1-7 plus phases and obligations.
 - **[ask-workflow](./ask-workflow/SKILL.md)**: Ask which skill or flow fits your situation. A router over the canonical 0-7 hybrid workflow.
-- **[size-task](./size-task/SKILL.md)**: Step 0. Triage a task as S, M, or L and name the steps to run.
+- **[size-task](./size-task/SKILL.md)**: Step 0. Triage a task as S, M, or L and point at `/s`, `/m`, or `/l`.
 - **[grill-to-doc](./grill-to-doc/SKILL.md)**: Step 1. Interview one question at a time, then write `docs/specs/<task>.md`.
 - **[plan](./plan/SKILL.md)**: Step 2. Write `docs/specs/<task>.plan.md` and wait for human approval.
 - **[ask-matt](./ask-matt/SKILL.md)**: Ask which skill or flow fits your situation. The original engineering router from `mattpocock/skills`.

@@ -26,5 +26,8 @@ printf '%s\n' "$listed" | grep -qx "compound"
 printf '%s\n' "$listed" | grep -qx "grill-to-doc"
 printf '%s\n' "$listed" | grep -qx "independent-review"
 printf '%s\n' "$listed" | grep -qx "size-task"
+printf '%s\n' "$listed" | grep -qx "s"
+printf '%s\n' "$listed" | grep -qx "m"
+printf '%s\n' "$listed" | grep -qx "l"
 
 echo "Install smoke test passed."

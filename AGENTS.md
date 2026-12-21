@@ -6,6 +6,8 @@ the bucket level.
 
 ## Canonical workflow (Steps 0-7)
 
+Shortcuts: `/s` (Steps 3-4-7), `/m` (gated 1-7), `/l` (gated 1-7 + phases).
+
 `/size-task` -> `/grill-to-doc` -> `/plan` -> `/implement` -> `/verify` ->
 `/independent-review` -> `/human-approval` -> `/compound`.
 
