@@ -9,7 +9,7 @@
     {
       "name": "ai-workflow",
       "source": "./",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "description": "Canonical 0-7 hybrid AI coding workflow plus composable engineering and productivity skills.",
       "category": "engineering",
       "keywords": [

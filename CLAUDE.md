@@ -15,6 +15,8 @@ Shortcuts: `/s`, `/m`, `/l`. `/size-task` points at those commands.
 6. `/human-approval` — human reads the diff and runs the main flow. Mandatory for money, auth, or real data.
 7. `/compound` — at most 3 verifiable lessons; update or delete the spec.
 
+`/swarm` — bounded multi-agent parallel build, research, review, or race. Size L tasks with 2+ independent tracks may use it before `/verify`. Helper: `scripts/swarm-worktree.sh`.
+
 ## Quy tắc dự án
 
 - Trước khi báo xong phải chạy `make verify` và xanh.
@@ -28,6 +30,7 @@ Shortcuts: `/s`, `/m`, `/l`. `/size-task` points at those commands.
 ## Verify
 
 - **Verify**: `make verify`
+- **Swarm worktrees**: `scripts/swarm-worktree.sh create|status|merge|cleanup`
 
 ## Lessons Learned (Compound)
 

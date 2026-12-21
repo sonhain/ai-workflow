@@ -52,5 +52,6 @@ printf '%s\n' "$listed" | grep -qx "size-task"
 printf '%s\n' "$listed" | grep -qx "s"
 printf '%s\n' "$listed" | grep -qx "m"
 printf '%s\n' "$listed" | grep -qx "l"
+printf '%s\n' "$listed" | grep -qx "swarm"
 
 echo "Install smoke test passed."

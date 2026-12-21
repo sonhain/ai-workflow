@@ -1,6 +1,6 @@
 {
   "name": "ai-workflow",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Canonical 0-7 hybrid AI coding workflow plus composable engineering and productivity skills.",
   "author": {
     "name": "Son Nguyen Hai",
@@ -45,6 +45,7 @@
     "./skills/engineering/setup-ai-workflow",
     "./skills/engineering/setup-matt-pocock-skills",
     "./skills/engineering/size-task",
+    "./skills/engineering/swarm",
     "./skills/engineering/tdd",
     "./skills/engineering/to-spec",
     "./skills/engineering/to-tickets",

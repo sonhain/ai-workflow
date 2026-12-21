@@ -17,6 +17,7 @@ Skills added or substantially rewritten in this repository:
 - `ask-workflow` (router for this repo's daily loop)
 - `long-horizon-coding`
 - `compound`
+- `swarm`
 
 `setup-matt-pocock-skills` and `ask-matt` are kept so existing references
 continue to resolve.

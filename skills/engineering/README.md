@@ -9,6 +9,7 @@ Reachable only when you type them (Claude Code: `disable-model-invocation: true`
 - **[s](./s/SKILL.md)**: Size S shortcut. Implement, verify, optional compound.
 - **[m](./m/SKILL.md)**: Size M shortcut. Gated Steps 1-7, with resume.
 - **[l](./l/SKILL.md)**: Size L shortcut. Gated Steps 1-7 plus phases and obligations.
+- **[swarm](./swarm/SKILL.md)**: Bounded multi-agent parallel build, research, review, or competing approaches.
 - **[ask-workflow](./ask-workflow/SKILL.md)**: Ask which skill or flow fits your situation. A router over the canonical 0-7 hybrid workflow.
 - **[size-task](./size-task/SKILL.md)**: Step 0. Triage a task as S, M, or L and point at `/s`, `/m`, or `/l`.
 - **[grill-to-doc](./grill-to-doc/SKILL.md)**: Step 1. Interview one question at a time, then write `docs/specs/<task>.md`.

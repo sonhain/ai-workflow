@@ -27,6 +27,11 @@ Split implementation into phases. At the end of each phase, write
 tell the user to open a fresh chat and run `/l <task>` to resume the next
 phase from that state file.
 
+When Step 3 has 2 or more independent parallel tracks or phases with
+disjoint file ownership, `/swarm` is the parallel execution option.
+Run it before `/verify`. The coordinator still owns integration and the
+single verify gate.
+
 Ralph Loop is allowed only for well-tested, low-risk mechanical subtasks
 (bulk migrations, adding tests, mechanical refactors).
 

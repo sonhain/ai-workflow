@@ -129,6 +129,43 @@ stale rules.
 Imported skills such as `/grill-with-docs`, `/tdd`, `/code-review`,
 `/to-spec`, and `/long-horizon-coding` remain available as building blocks.
 
+## Swarm multi-agent orchestration — `/swarm`
+
+Use `/swarm` when work splits across independent tracks, research
+questions, review lenses, or competing designs. The coordinator owns
+integration. Workers stay inside a declared scope.
+
+| Mode | When | Isolation |
+| --- | --- | --- |
+| Parallel Build | Independent modules with disjoint file ownership | One git worktree per worker |
+| Parallel Research | Read-only exploration of subsystems or docs | No worktree |
+| Parallel Review | Independent lenses: spec, security, architecture, tests | No worktree |
+| Competing Approaches | 2-3 workers solve the same hard problem | One git worktree per worker |
+
+Default fan-out is 2-4 workers. Declare file ownership before a Parallel
+Build. Workers never merge to `main`, never push, and never skip tests.
+The coordinator merges, updates `docs/specs/<task>.state.md` and
+`docs/obligations.md` when those files apply, then runs `/verify`.
+
+Size L tasks with 2+ independent parallel tracks should consider `/swarm`
+before `/verify`.
+
+### Worktree helper quickstart
+
+```bash
+scripts/swarm-worktree.sh create auth-split api ui --base main
+scripts/swarm-worktree.sh status auth-split
+# workers commit on swarm/auth-split/api and swarm/auth-split/ui
+scripts/swarm-worktree.sh merge auth-split --into feature/auth-split
+make verify
+scripts/swarm-worktree.sh cleanup auth-split --delete-branches
+```
+
+Worktrees are created at `.worktrees/<task>/<worker>` on branches
+`swarm/<task>/<worker>`. `.worktrees/` is gitignored. `merge` stops on
+the first conflict and prints recovery steps. `cleanup --delete-branches`
+refuses unmerged branches unless `--force` is passed.
+
 **Automatic S vs M/L obligations:** size S stays fast and skips obligation
 ceremony. For size M (existing modules) and size L, `/grill-to-doc` or
 `/plan` lists adds/revises/retires in the spec, `/verify` re-runs active
@@ -375,6 +412,7 @@ reached by the agent when the task fits.
 - **[setup-matt-pocock-skills](skills/engineering/setup-matt-pocock-skills/SKILL.md)**: Original tracker and domain setup; kept so existing references work.
 - **[to-spec](skills/engineering/to-spec/SKILL.md)**: Turn the current conversation into a spec.
 - **[to-tickets](skills/engineering/to-tickets/SKILL.md)**: Break a plan or spec into tracer-bullet tickets.
+- **[swarm](skills/engineering/swarm/SKILL.md)**: Fan out bounded multi-agent work with disjoint ownership and coordinator-only integration.
 - **[implement-spec](skills/engineering/implement-spec/SKILL.md)**: Implement a whole spec on one integration branch.
 - **[wayfinder](skills/engineering/wayfinder/SKILL.md)**: Chart a foggy multi-session effort as decision tickets.
 - **[retro](skills/engineering/retro/SKILL.md)**: Suggest environment improvements after a session.
@@ -420,7 +458,9 @@ reached by the agent when the task fits.
 │   ├── install.sh            # Bash installer
 │   ├── install.ps1           # PowerShell installer
 │   ├── check-skills.py       # frontmatter, body, relative links
-│   └── test-install.sh       # installer smoke test
+│   ├── test-install.sh       # installer smoke test
+│   ├── swarm-worktree.sh     # git worktree helper for /swarm
+│   └── test-swarm-worktree.sh
 ├── docs/
 │   ├── obligations.md        # starter obligation table for this repo
 │   ├── checkpoint.md
@@ -439,7 +479,8 @@ make verify
 
 This checks every `SKILL.md` for valid YAML frontmatter (`name`,
 `description`), a non-empty body, and valid relative links, validates the
-plugin and marketplace manifests, then smoke-tests the Bash installer.
+plugin and marketplace manifests, smoke-tests the Bash installer, and
+runs the swarm worktree helper tests.
 
 Adopting projects should keep a single verify command of their own
 (`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, or the Go
