@@ -1,0 +1,12 @@
+# GitLab CI — dùng chung một lệnh verify với local agent
+stages:
+  - verify
+
+verify:
+  stage: verify
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    # Next.js / NestJS: chạy make verify hoặc pnpm verify
+    # Go / Gin: giữ nguyên make verify sau khi bật recipe Go trong Makefile
+    - make verify

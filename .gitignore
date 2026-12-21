@@ -1,0 +1,6 @@
+# Temporary AI task plans (keep .gitkeep)
+.ai/plans/*.md
+
+# OS junk
+.DS_Store
+Thumbs.db
