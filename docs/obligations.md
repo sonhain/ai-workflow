@@ -1,12 +1,15 @@
 # Obligation Record
 
-> Lưu trạng thái các hành vi đã được chấp nhận trong repo — **một dòng cho mỗi hành vi**.
->
-> - Cập nhật file này **trong cùng commit** với thay đổi code.
-> - Đánh dấu `revised by O-n` hoặc `retired by O-n` rõ ràng khi yêu cầu đổi; không để bản ghi lỗi thời âm thầm.
-> - Trước khi báo xong, chạy lại **tất cả** obligation đang `active`, không chỉ test của task mới.
-> - Không sửa test expectation của một obligation đang đỏ trừ khi yêu cầu thực sự đổi và đã ghi ở đây.
+> One row per accepted behavior. Update this file in the same commit as the
+> code change. Mark `revised by O-n` or `retired by O-n` when a requirement
+> changes. Before claiming done, re-run every `active` obligation check.
+> Do not edit a red check's expectation unless the requirement itself
+> changed and this record says so.
 
 | id | introduced by | behavior | check | status | last verified |
 | --- | --- | --- | --- | --- | --- |
-| *(ví dụ: O-1)* | *(PR / task)* | *(hành vi cần giữ)* | *(`<lệnh test>`)* | *(active)* | *(YYYY-MM-DD)* |
+| O-1 | initial ai-workflow | `make verify` is the shared local/CI gate | `make verify` | active | 2026-12-21 |
+| O-2 | portable skills repo | every `SKILL.md` has valid frontmatter, a non-empty body, and valid relative links | `python3 scripts/check-skills.py` | active | 2026-12-21 |
+| O-3 | portable skills repo | Bash installer can copy selected skills into a target project | `bash scripts/test-install.sh` | active | 2026-12-21 |
+| O-4 | portable skills repo | promoted engineering and productivity skills remain installable, including `setup-matt-pocock-skills` | `bash scripts/install.sh --list` | active | 2026-12-21 |
+| O-5 | portable skills repo | skills CLI discovers the promoted skill set from this repository | `npx skills@latest add . --list` | active | 2026-12-21 |

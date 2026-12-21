@@ -1,29 +1,38 @@
 # Checkpoint
 
-> Cập nhật file này trước khi dừng giữa chừng (context đầy, handoff, hết ngày).
-> Phiên sau đọc lại file này cùng `docs/obligations.md` và nhánh hiện tại trước khi sửa code.
+> Update this file before stopping mid-work (context pressure, handoff, end
+> of day). The next session reads this file, `docs/obligations.md`, and the
+> current branch before editing code.
 
 ## Branch
 
-- `<tên-nhánh>`
+- `cursor/portable-ai-workflow-skills-7012`
 
 ## What Changed
 
-- `<tóm tắt ngắn các file/hành vi đã sửa>`
+- Portable skills repository with Matt Pocock skills, workflow additions,
+  install helpers, and validation.
 
 ## Obligation Table State
 
-- Active: `<số lượng / danh sách ID>`
-- Added / Revised / Retired in this unit: `<O-n hoặc chưa có>`
-- Retained functionality: `<pass>/<total active có check>`
-- Conformance: `<satisfied>/<total yêu cầu hiện hành>`
+- Active: O-1, O-2, O-3, O-4
+- Added / Revised / Retired in this unit: O-2, O-3, O-4 added; O-1 kept
+- Retained functionality: 4/4
+- Conformance: 4/4
+
+## Verification Stages
+
+- Static / lint: `python3 scripts/check-skills.py` passed (31 SKILL.md)
+- Build: not applicable
+- Unit / integration tests: `bash scripts/test-install.sh` passed
+- Runtime: `npx skills@latest add /workspace --list` found 31 skills
 
 ## Failing Checks
 
-- `<lệnh check — lý do / lỗi ngắn gọn, hoặc Không có>`
+- none
 
 ## Exact Next Command
 
 ```bash
-<lệnh chính xác cần chạy tiếp ở phiên sau>
+make verify
 ```

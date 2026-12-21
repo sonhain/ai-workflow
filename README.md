@@ -1,96 +1,243 @@
-# AI Coding Agent Workflow
+# AI Workflow Skills
 
-Bộ khung gọn nhẹ để áp dụng flow AI coding vào dự án thực tế: kết hợp **Explore → Plan → Code → Independent Review** với vòng lặp **Compound**, cộng thêm bộ lệnh Claude Code (`/grill`, `/plan`, `/implement`, `/compound`), subagent `reviewer` độc lập và một cổng kiểm tra `verify` dùng chung cho local lẫn GitLab CI.
+A portable, reusable Agent Skills repository for daily engineering work.
+Install it into any project and use it with Cursor, Claude Code, Codex, and
+other Agent Skills-compatible tools.
 
-## Cấu trúc thư mục
+This repo unifies:
+
+- The original `ai-workflow` loop (grill, plan, implement, independent review,
+  compound, `make verify`, obligation record)
+- The full promoted skill set from
+  [mattpocock/skills](https://github.com/mattpocock/skills) (MIT)
+- Long-horizon continuity so later sessions inherit accepted behavior
+
+## Daily loop
 
 ```text
-ai-workflow/
-├── CLAUDE.md                 # Luật cho agent + mục Lessons Learned (Compound)
-├── Makefile                  # Lệnh verify duy nhất cho local & CI
-├── .gitlab-ci.yml            # Job GitLab CI chạy verify trên merge request
-├── .gitignore                # Bỏ qua .ai/plans/*.md (giữ .gitkeep)
-├── docs/
-│   ├── specs/                # Spec (<task>.md) và plan (<task>.plan.md) của từng task
-│   │   └── .gitkeep
-│   ├── obligations.md        # Sổ theo dõi hành vi đã chấp nhận (active/revised/retired)
-│   └── checkpoint.md         # Mẫu ghi chú handoff trước khi ngắt phiên
-├── .claude/
-│   ├── commands/
-│   │   ├── grill.md          # Bước 1: hỏi vặn & chốt spec
-│   │   ├── plan.md           # Bước 2: chia task nhỏ 5–30 phút
-│   │   ├── implement.md      # Bước 3: test trước, code đến khi xanh
-│   │   └── compound.md       # Bước 7: rút bài học & đồng bộ/xóa spec
-│   ├── agents/
-│   │   └── reviewer.md       # Bước 5: subagent review độc lập
-│   └── skills/
-│       └── long-horizon-coding/
-│           └── SKILL.md      # Skill duy trì dự án qua nhiều phiên (arXiv:2612.21569)
-└── .ai/                      # Mẫu plan tạm gọn nhẹ (tùy chọn cho workflow nhanh)
-    ├── plan-template.md
-    └── plans/
-        └── .gitkeep
+grill-with-docs  ->  to-spec / to-tickets  ->  implement
+        ->  code-review  ->  retro / compound
 ```
 
-## Lệnh `verify` duy nhất (Bước 4)
+1. **`/grill-with-docs`** (or **`/grill-me`** with no repo) until the idea is
+   no longer ambiguous.
+2. **`/to-spec`** and, when the work is larger than one slice, **`/to-tickets`**.
+3. **`/implement`** drives **`/tdd`**. If `docs/obligations.md` exists, it also
+   uses **`/long-horizon-coding`**: re-run every active obligation, update the
+   record in the same commit, and keep going only when verify is green.
+4. **`/code-review`** is the independent diff review (Standards + Spec).
+5. **`/retro`** then **`/compound`** capture environment fixes and at most
+   three checkable lessons.
 
-Agent và GitLab CI dùng chung một chuẩn kiểm tra qua [Makefile](Makefile) và [.gitlab-ci.yml](.gitlab-ci.yml).
+For multi-session work, keep `docs/obligations.md` and `docs/checkpoint.md`
+in the repo. Do not treat chat history as project state.
 
-- **Next.js / NestJS** (hoặc thêm vào `package.json`):
-  ```json
-  "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
-  ```
-- **Go / Gin** (bỏ comment recipe Go trong `Makefile`):
-  ```makefile
-  verify:
-  	go vet ./...
-  	golangci-lint run
-  	go test ./...
-  	go build ./...
-  ```
-- **Monorepo (frontend + backend):** mỗi bên có một lệnh riêng, hoặc một lệnh `verify` ở gốc gọi cả hai.
+Report two numbers with denominators:
 
-## Slash Commands & Subagent (Claude Code)
+- **Retained functionality** = active obligations still passing / active
+  obligations with a check
+- **Conformance** = currently required behaviors satisfied / all currently
+  required behaviors
 
-| Lệnh / Agent | File | Vai trò |
+## Quick start
+
+Pick one install route per agent. Installing both a plugin-style copy and a
+second copy of the same skills duplicates them.
+
+### skills CLI (Cursor, Claude Code, Codex, and others)
+
+```bash
+npx skills@latest add sonhain/ai-workflow -a cursor
+npx skills@latest add sonhain/ai-workflow -a claude-code
+npx skills@latest add sonhain/ai-workflow -a codex
+```
+
+Omit `-a` to choose the agent. When asked which skills to take, include
+`setup-ai-workflow`. To update later: `npx skills@latest update`, then re-run
+`add` to pick up new skills.
+
+### Copy or sync with the helper scripts
+
+From a clone of this repository:
+
+```bash
+# macOS / Linux / Git Bash
+bash scripts/install.sh --target /path/to/project --dest all
+bash scripts/install.sh --target /path/to/project --dest cursor --skills grill-with-docs,implement,tdd
+bash scripts/install.sh --global --dest cursor
+```
+
+```powershell
+# Windows PowerShell
+.\scripts\install.ps1 -Target C:\src\project -Dest all
+.\scripts\install.ps1 -Target C:\src\project -Dest cursor -Skills grill-with-docs,implement,tdd
+.\scripts\install.ps1 -Global -Dest cursor
+```
+
+```bash
+make install TARGET=/path/to/project DEST=cursor
+```
+
+Destinations:
+
+| `--dest` | Project path | Global path |
 | --- | --- | --- |
-| `/grill <mô tả>` | `.claude/commands/grill.md` | Hỏi vặn từng câu đến khi hết mơ hồ, ghi spec ≤ 1 trang vào `docs/specs/<tên-task>.md`. |
-| `/plan` | `.claude/commands/plan.md` | Đọc spec và code liên quan, chia task 5–30 phút, ghi `docs/specs/<tên-task>.plan.md`. |
-| `/implement` | `.claude/commands/implement.md` | Test fail trước, code đến xanh, commit nhỏ; gặp điểm ngoài spec thì dừng hỏi; xong chạy `verify`. |
-| `reviewer` (subagent) | `.claude/agents/reviewer.md` | Chạy ở context riêng, đọc spec và `git diff main...HEAD`, liệt kê lỗi theo mức độ kèm file/dòng. Không sửa code. |
-| `/compound` | `.claude/commands/compound.md` | Rút tối đa 3 dòng bài học cụ thể cho `CLAUDE.md`, cập nhật hoặc xóa spec. |
+| `cursor` | `.cursor/skills/` | `~/.cursor/skills/` |
+| `claude` | `.claude/skills/` | `~/.claude/skills/` |
+| `agents` | `.agents/skills/` | `~/.agents/skills/` |
+| `all` | all three | all three |
 
-### Ví dụ chạy một task thực tế (cỡ M)
+You can also copy `skills/engineering/<name>/` or
+`skills/productivity/<name>/` into those folders by hand. Copy the whole
+skill folder, not only `SKILL.md`.
 
-1. `/grill thêm quyền xem báo cáo cho role Supervisor` → xuất `docs/specs/report-permission.md` (đọc, sửa, chốt).
-2. `/plan` → xuất `docs/specs/report-permission.plan.md` (duyệt trước khi code).
-3. `/implement` → làm từng task, test trước, commit nhỏ.
-4. `make verify` (hoặc `pnpm verify`) → xanh mới đi tiếp.
-5. *"Dùng subagent reviewer review diff so với spec"* → sửa lỗi và verify lại (tối đa 2 vòng).
-6. Tự đọc diff và chạy thử trên môi trường dev (bắt buộc với logic nhạy cảm như phân quyền).
-7. `/compound` → thêm tối đa 3 dòng vào `CLAUDE.md`, cập nhật hoặc xóa spec.
+### Cursor
 
-## Long-Horizon Coding (Dự án nhiều phiên)
+1. Install with `npx skills@latest add sonhain/ai-workflow -a cursor`, or
+   copy skills into `.cursor/skills/` or `.agents/skills/`.
+2. Type `/` in Agent chat and choose a skill for one message.
+3. Press **Alt+Enter** (Windows) or **Option+Enter** (macOS) to keep a skill
+   on as a Custom Mode for the whole session. Use this for `tdd`,
+   `implement`, or `long-horizon-coding`.
 
-Khi làm việc nối tiếp qua nhiều phiên trên cùng repo, không dựa vào lịch sử chat làm trạng thái dự án. Áp dụng skill [.claude/skills/long-horizon-coding/SKILL.md](.claude/skills/long-horizon-coding/SKILL.md):
+### Claude Code
 
-- **Obligation Record ([docs/obligations.md](docs/obligations.md)):** Mỗi hành vi đã chấp nhận là một dòng kèm lệnh kiểm tra (`check`). Cập nhật **trong cùng commit** với code; khi đổi/bỏ yêu cầu phải ghi rõ `revised by O-n` / `retired by O-n`. Trước khi báo xong, chạy lại **mọi** obligation `active` và không sửa expectation của test đỏ nếu yêu cầu không đổi.
-- **Checkpoint trước khi handoff ([docs/checkpoint.md](docs/checkpoint.md)):** Trước khi ngắt phiên hoặc compact context, ghi lại nhánh hiện tại, phần đã sửa, trạng thái bảng obligation, các check còn đỏ và lệnh chính xác cần chạy tiếp.
-- **Báo cáo 2 chỉ số riêng biệt** (thay vì chỉ nói *"all tests pass"*):
-  - **Retained functionality** = số obligation `active` còn xanh / tổng số obligation `active` có check.
-  - **Conformance** = số hành vi hiện hành đã đạt / tổng số hành vi hiện hành được yêu cầu (kể cả phần chưa làm).
+Install with `npx skills@latest add sonhain/ai-workflow -a claude-code`, or
+copy skills into `.claude/skills/`. Invoke with `/skill-name`. The legacy
+commands in `.claude/commands/` (`/grill`, `/plan`, `/implement`,
+`/compound`) remain as thin wrappers.
 
-## Lộ trình áp dụng
+### Codex
 
-- **Tuần 1:** Dựng phần nền (`verify`, `CLAUDE.md`), áp dụng bước implement, verify và compound cho task cỡ S để quen nhịp *"test xanh mới xong"* và *"ghi bài học cuối task"*.
-- **Tuần 2:** Bổ sung `/grill` và `/plan` cho task cỡ M.
-- **Tuần 3:** Bật subagent `reviewer`; nếu báo nhiều lỗi vặt thì siết prompt chỉ báo lỗi mức trung bình trở lên.
-- **Về sau:** Cân nhắc thêm state file và vòng lặp tự động (Ralph) cho task cỡ L có bộ test đủ chặt.
+Install with `npx skills@latest add sonhain/ai-workflow -a codex`, or copy
+skills into `.agents/skills/`. Each skill ships `agents/openai.yaml` for
+Codex UI metadata. User-invoked skills set
+`policy.allow_implicit_invocation: false`.
 
-## Lưu ý khi áp dụng
+### After install
 
-- **Repo có sẵn (brownfield):** Nếu test còn thưa, cho agent viết characterization test cho module sắp sửa trước rồi mới làm tính năng mới.
-- **Chia theo repo:** Mỗi repo có `CLAUDE.md` và lệnh `verify` riêng. Với tính năng đụng cả frontend lẫn backend, chốt hợp đồng API trong spec trước.
-- **Không đẻ spec cho mọi thứ:** Task cỡ S (< 15 phút, sửa UI, hotfix đơn giản) bỏ qua spec — chỉ cần `verify` và `compound` (nếu có lỗi hệ thống).
-- **Chống phình rules:** Prune `CLAUDE.md` mỗi 2–4 tuần để luôn ngắn gọn (< 150 dòng).
-- **Workflow nhanh thay thế:** Thư mục `.ai/` vẫn được giữ sẵn nếu bạn muốn dùng flow plan tạm gọn nhẹ không cần slash commands.
+In the target project, run **`/setup-ai-workflow`** once. It configures the
+issue tracker, triage labels, domain docs, `docs/obligations.md`, and
+`docs/checkpoint.md`.
+
+## Paste-into-agent install prompt
+
+Paste this into Cursor, Claude Code, or Codex in any project:
+
+```text
+Install and configure the AI workflow from https://github.com/sonhain/ai-workflow in this project.
+
+1. Install the skills for the agent I am using. Prefer:
+   npx skills@latest add sonhain/ai-workflow -a cursor
+   (use -a claude-code or -a codex when that is the current agent).
+   If the CLI is unavailable, copy skill folders into .cursor/skills/,
+   .claude/skills/, or .agents/skills/. Include setup-ai-workflow,
+   grill-with-docs, implement, tdd, code-review, retro, compound, and
+   long-horizon-coding.
+2. If missing, add docs/obligations.md and docs/checkpoint.md from the
+   workflow templates. Do not overwrite an existing obligation record.
+3. Add a short daily-loop pointer to CLAUDE.md or AGENTS.md if neither
+   already describes the loop. Do not delete existing project rules.
+4. Detect the project's verify command (make verify, pnpm verify, or the
+   repo equivalent) and tell me what it is.
+5. Run /setup-ai-workflow, or follow that skill, to configure the issue
+   tracker, triage labels, and domain docs.
+6. Summarize what was installed and the daily loop:
+   grill-with-docs -> implement -> code-review -> retro/compound,
+   with long-horizon-coding for multi-session continuity.
+```
+
+## Skill index
+
+Invocation: **user-invoked** skills run only when you type them
+(`disable-model-invocation: true`). **Model-invoked** skills can also be
+reached by the agent when the task fits.
+
+### Engineering: user-invoked
+
+- **[ask-workflow](skills/engineering/ask-workflow/SKILL.md)**: Router over this repo's daily loop.
+- **[ask-matt](skills/engineering/ask-matt/SKILL.md)**: Original engineering router from `mattpocock/skills`.
+- **[grill-with-docs](skills/engineering/grill-with-docs/SKILL.md)**: Grilling session that also updates `GLOSSARY.md` and ADRs.
+- **[triage](skills/engineering/triage/SKILL.md)**: Move issues through triage roles.
+- **[improve-codebase-architecture](skills/engineering/improve-codebase-architecture/SKILL.md)**: Survey deepening opportunities, then grill the chosen one.
+- **[setup-ai-workflow](skills/engineering/setup-ai-workflow/SKILL.md)**: Configure tracker, labels, domain docs, obligations, and checkpoint.
+- **[setup-matt-pocock-skills](skills/engineering/setup-matt-pocock-skills/SKILL.md)**: Original tracker and domain setup; kept so existing references work.
+- **[to-spec](skills/engineering/to-spec/SKILL.md)**: Turn the current conversation into a spec.
+- **[to-tickets](skills/engineering/to-tickets/SKILL.md)**: Break a plan or spec into tracer-bullet tickets.
+- **[implement](skills/engineering/implement/SKILL.md)**: Build from a spec or tickets with TDD, obligations, and code review.
+- **[implement-spec](skills/engineering/implement-spec/SKILL.md)**: Implement a whole spec on one integration branch.
+- **[wayfinder](skills/engineering/wayfinder/SKILL.md)**: Chart a foggy multi-session effort as decision tickets.
+- **[retro](skills/engineering/retro/SKILL.md)**: Suggest environment improvements after a session.
+- **[compound](skills/engineering/compound/SKILL.md)**: Capture recurring mistakes into rules, steering files, or skills.
+
+### Engineering: model-invoked
+
+- **[prototype](skills/engineering/prototype/SKILL.md)**: Throwaway prototype for a design question.
+- **[diagnosing-bugs](skills/engineering/diagnosing-bugs/SKILL.md)**: Disciplined diagnosis loop for hard bugs.
+- **[research](skills/engineering/research/SKILL.md)**: Investigate a question against primary sources.
+- **[tdd](skills/engineering/tdd/SKILL.md)**: Red-green-refactor, one vertical slice at a time.
+- **[domain-modeling](skills/engineering/domain-modeling/SKILL.md)**: Sharpen glossary terms and record ADRs.
+- **[codebase-design](skills/engineering/codebase-design/SKILL.md)**: Deep-module vocabulary and seams.
+- **[code-review](skills/engineering/code-review/SKILL.md)**: Independent Standards + Spec review of a diff.
+- **[pr](skills/engineering/pr/SKILL.md)**: Shape a pull request body.
+- **[wizard](skills/engineering/wizard/SKILL.md)**: Generate a bash wizard for human-only steps.
+- **[long-horizon-coding](skills/engineering/long-horizon-coding/SKILL.md)**: Obligation record, staged verification, and session checkpoints.
+
+### Productivity: user-invoked
+
+- **[grill-me](skills/productivity/grill-me/SKILL.md)**: Relentless interview with no repo docs.
+- **[handoff](skills/productivity/handoff/SKILL.md)**: Compact the conversation for another agent.
+- **[teach](skills/productivity/teach/SKILL.md)**: Teach a concept over multiple sessions.
+- **[to-questionnaire](skills/productivity/to-questionnaire/SKILL.md)**: Turn a blocked decision into a questionnaire.
+- **[wait-what](skills/productivity/wait-what/SKILL.md)**: Re-pitch a message that did not land.
+
+### Productivity: model-invoked
+
+- **[grilling](skills/productivity/grilling/SKILL.md)**: Interview primitive behind grill-me and grill-with-docs.
+- **[writing-for-agents](skills/productivity/writing-for-agents/SKILL.md)**: Write skills, AGENTS.md, CLAUDE.md, and pointed-at docs.
+
+## Repository layout
+
+```text
+.
+├── skills/
+│   ├── engineering/          # daily code work + workflow additions
+│   └── productivity/         # grilling, handoff, writing for agents
+├── templates/                # obligations, checkpoint, CLAUDE.md, AGENTS.md
+├── scripts/
+│   ├── install.sh            # Bash installer
+│   ├── install.ps1           # PowerShell installer
+│   ├── check-skills.py       # frontmatter, body, relative links
+│   └── test-install.sh       # installer smoke test
+├── docs/
+│   ├── obligations.md        # starter obligation table for this repo
+│   ├── checkpoint.md
+│   └── specs/
+├── .claude/commands/         # legacy Claude Code wrappers
+├── .ai/                      # optional lightweight plan template
+├── Makefile                  # make verify
+└── LICENSE / NOTICE.md
+```
+
+## Verify
+
+```bash
+make verify
+```
+
+This checks every `SKILL.md` for valid YAML frontmatter (`name`,
+`description`), a non-empty body, and valid relative links, then smoke-tests
+the Bash installer.
+
+Adopting projects should keep a single verify command of their own
+(`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, or the Go
+equivalent) and run it before claiming done.
+
+## Attribution
+
+Skills originating in [mattpocock/skills](https://github.com/mattpocock/skills)
+are Copyright (c) 2026 Matt Pocock, MIT License. See [LICENSE](LICENSE) and
+[NOTICE.md](NOTICE.md).
+
+`long-horizon-coding` is derived from *From Tasks to Projects*,
+arXiv:2612.21569.

@@ -1,6 +1,7 @@
 # Plan: <Tên task>
 
 > File plan tạm cho task đang thực hiện. Xóa ngay sau khi merge PR.
+> Bản tiếng Anh: `templates/plan-template.md`.
 
 ## Mục tiêu
 
@@ -33,3 +34,4 @@
 - [ ] Implementation bám sát phạm vi plan
 - [ ] Test, lint, và typecheck đều pass
 - [ ] Đã qua bước Independent Review ở phiên chat sạch
+- [ ] Đã chạy lại obligation `active` và cập nhật `docs/obligations.md`
