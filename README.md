@@ -7,38 +7,117 @@ other Agent Skills-compatible tools.
 
 This repo unifies:
 
-- The original `ai-workflow` loop (grill, plan, implement, independent review,
-  compound, `make verify`, obligation record)
+- The canonical **hybrid AI coding workflow (Steps 0-7)**
 - The full promoted skill set from
-  [mattpocock/skills](https://github.com/mattpocock/skills) (MIT)
+  [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), kept as
+  composable building blocks
 - Long-horizon continuity so later sessions inherit accepted behavior
 
-## Daily loop
+## Canonical workflow: Steps 0-7
+
+Lightweight spec-driven work, plus Explore / Plan / Code / Independent
+Review, plus Compound Engineering. Use phase state files and a Ralph Loop
+only for long tasks. Use Superpowers-style TDD for higher-risk work.
+
+### Step 0: Triage / Size Task (30 seconds) — `/size-task`
+
+| Size | When | Steps |
+| --- | --- | --- |
+| **S** | Small bug fix, minor UI change, under 30 minutes | `3 -> 4 -> 7` |
+| **M** | Normal feature, 1-3 hours | `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7` |
+| **L** | Multi-hour/multi-day, or touches auth, money, data, or multiple modules | Same as M, plus `docs/specs/<task>.state.md` in Step 3 and `docs/obligations.md` via `/long-horizon-coding` |
+
+### Step 1: Grill-to-doc — `/grill-to-doc`
+
+Interview one question at a time until no ambiguity remains. Write a
+one-page spec to `docs/specs/<task>.md`: goal, out of scope, testable
+acceptance criteria, risks, related files/modules. No code yet.
+
+**Gate:** every acceptance criterion must translate into a concrete test.
+
+### Step 2: Plan — `/plan`
+
+Use Plan Mode. Read the spec and relevant code. Break into 5-30 minute
+tasks, each naming files to modify and the test that proves completion.
+Save `docs/specs/<task>.plan.md`. No code yet.
+
+**Gate:** human reviews and approves the plan.
+
+### Step 3: Test-first + Implement — `/implement`
+
+Work on a dedicated branch, or a git worktree for parallel tasks. Write a
+failing test first, implement until green, make small commits. If something
+is not in the spec, stop and ask.
+
+**Size L extras:**
+
+1. Split into phases. At the end of each phase, write
+   `docs/specs/<task>.state.md` (done, left, decisions), then start a fresh
+   chat that reads that state file.
+2. Use a Ralph Loop only for well-tested, low-risk mechanical work.
+
+### Step 4: Automated Verify — `/verify`
+
+Run lint, typecheck, full tests, and build behind one command:
+`make verify` or `pnpm verify`.
+
+**Gate:** must be green before Step 5.
+
+### Step 5: Independent Review — `/independent-review`
+
+Fresh session or subagent with no prior coding chat history. Inputs: the
+spec and `git diff main...HEAD`. Check:
+
+1. Every acceptance criterion has a test
+2. No out-of-scope changes
+3. Logic bugs, edge cases, error handling
+4. Security (auth/permissions, input validation, data exposure)
+5. Regressions in related modules
+
+List issues by severity with file and line. Do not edit code. Hand findings
+back, then re-run Step 4. Maximum 2 review rounds.
+
+### Step 6: Final Human Approval — `/human-approval`
+
+Human reads the diff and manually runs the main flow in dev. Mandatory for
+money, permissions/auth, or real data.
+
+### Step 7: Compound — `/compound`
+
+Review the session. Propose **at most 3** concrete, verifiable rules for
+`CLAUDE.md` (or rules/skills). Update the spec to match the code, or delete
+it. Add at most 3 lines per session. Review `CLAUDE.md` monthly and prune
+stale rules.
+
+### File conventions
+
+| File | Step |
+| --- | --- |
+| `docs/specs/<task>.md` | 1 |
+| `docs/specs/<task>.plan.md` | 2 |
+| `docs/specs/<task>.state.md` | 3, size L |
+| `docs/obligations.md` | L / multi-session |
+| `docs/checkpoint.md` | handoff |
+
+### Example prompts
 
 ```text
-grill-with-docs  ->  to-spec / to-tickets  ->  implement
-        ->  code-review  ->  retro / compound
+/size-task Add supervisor read access to reports
+/grill-to-doc Add supervisor read access to reports
+/plan
+/implement
+/verify
+/independent-review
+/human-approval
+/compound
 ```
 
-1. **`/grill-with-docs`** (or **`/grill-me`** with no repo) until the idea is
-   no longer ambiguous.
-2. **`/to-spec`** and, when the work is larger than one slice, **`/to-tickets`**.
-3. **`/implement`** drives **`/tdd`**. If `docs/obligations.md` exists, it also
-   uses **`/long-horizon-coding`**: re-run every active obligation, update the
-   record in the same commit, and keep going only when verify is green.
-4. **`/code-review`** is the independent diff review (Standards + Spec).
-5. **`/retro`** then **`/compound`** capture environment fixes and at most
-   three checkable lessons.
+Imported skills such as `/grill-with-docs`, `/tdd`, `/code-review`,
+`/to-spec`, and `/long-horizon-coding` remain available as building blocks.
 
 For multi-session work, keep `docs/obligations.md` and `docs/checkpoint.md`
-in the repo. Do not treat chat history as project state.
-
-Report two numbers with denominators:
-
-- **Retained functionality** = active obligations still passing / active
-  obligations with a check
-- **Conformance** = currently required behaviors satisfied / all currently
-  required behaviors
+in the repo. Report **retained functionality** and **conformance** as
+separate ratios with denominators.
 
 ## Plugin installation (auto-updating)
 
@@ -196,19 +275,22 @@ Install and configure the AI workflow from https://github.com/sonhain/ai-workflo
    Do not install both the plugin and a manual copy in the same agent.
    If the CLI is unavailable, copy skill folders into .cursor/skills/,
    .claude/skills/, or .agents/skills/. Include setup-ai-workflow,
-   grill-with-docs, implement, tdd, code-review, retro, compound, and
-   long-horizon-coding.
+   size-task, grill-to-doc, plan, implement, verify, independent-review,
+   human-approval, compound, tdd, and long-horizon-coding.
 2. If missing, add docs/obligations.md and docs/checkpoint.md from the
    workflow templates. Do not overwrite an existing obligation record.
-3. Add a short daily-loop pointer to CLAUDE.md or AGENTS.md if neither
-   already describes the loop. Do not delete existing project rules.
+3. Add a short Steps 0-7 pointer to CLAUDE.md or AGENTS.md if neither
+   already describes the canonical workflow. Do not delete existing
+   project rules.
 4. Detect the project's verify command (make verify, pnpm verify, or the
    repo equivalent) and tell me what it is.
 5. Run /setup-ai-workflow, or follow that skill, to configure the issue
    tracker, triage labels, and domain docs.
-6. Summarize what was installed and the daily loop:
-   grill-with-docs -> implement -> code-review -> retro/compound,
-   with long-horizon-coding for multi-session continuity.
+6. Summarize what was installed and the canonical Steps 0-7 flow:
+   size-task -> grill-to-doc -> plan -> implement -> verify ->
+   independent-review -> human-approval -> compound.
+   Size S uses 3 -> 4 -> 7. Size L also writes docs/specs/<task>.state.md
+   and uses long-horizon-coding.
 ```
 
 ## Skill index
@@ -217,9 +299,20 @@ Invocation: **user-invoked** skills run only when you type them
 (`disable-model-invocation: true`). **Model-invoked** skills can also be
 reached by the agent when the task fits.
 
+### Canonical Steps 0-7
+
+- **[size-task](skills/engineering/size-task/SKILL.md)**: Step 0. Triage S / M / L.
+- **[grill-to-doc](skills/engineering/grill-to-doc/SKILL.md)**: Step 1. Interview, then write `docs/specs/<task>.md`.
+- **[plan](skills/engineering/plan/SKILL.md)**: Step 2. Write `docs/specs/<task>.plan.md`.
+- **[implement](skills/engineering/implement/SKILL.md)**: Step 3. Test-first implementation.
+- **[verify](skills/engineering/verify/SKILL.md)**: Step 4. Single verify command.
+- **[independent-review](skills/engineering/independent-review/SKILL.md)**: Step 5. Fresh-session review.
+- **[human-approval](skills/engineering/human-approval/SKILL.md)**: Step 6. Human diff and flow check.
+- **[compound](skills/engineering/compound/SKILL.md)**: Step 7. At most 3 verifiable lessons.
+
 ### Engineering: user-invoked
 
-- **[ask-workflow](skills/engineering/ask-workflow/SKILL.md)**: Router over this repo's daily loop.
+- **[ask-workflow](skills/engineering/ask-workflow/SKILL.md)**: Router over the canonical 0-7 workflow.
 - **[ask-matt](skills/engineering/ask-matt/SKILL.md)**: Original engineering router from `mattpocock/skills`.
 - **[grill-with-docs](skills/engineering/grill-with-docs/SKILL.md)**: Grilling session that also updates `GLOSSARY.md` and ADRs.
 - **[triage](skills/engineering/triage/SKILL.md)**: Move issues through triage roles.
@@ -228,11 +321,9 @@ reached by the agent when the task fits.
 - **[setup-matt-pocock-skills](skills/engineering/setup-matt-pocock-skills/SKILL.md)**: Original tracker and domain setup; kept so existing references work.
 - **[to-spec](skills/engineering/to-spec/SKILL.md)**: Turn the current conversation into a spec.
 - **[to-tickets](skills/engineering/to-tickets/SKILL.md)**: Break a plan or spec into tracer-bullet tickets.
-- **[implement](skills/engineering/implement/SKILL.md)**: Build from a spec or tickets with TDD, obligations, and code review.
 - **[implement-spec](skills/engineering/implement-spec/SKILL.md)**: Implement a whole spec on one integration branch.
 - **[wayfinder](skills/engineering/wayfinder/SKILL.md)**: Chart a foggy multi-session effort as decision tickets.
 - **[retro](skills/engineering/retro/SKILL.md)**: Suggest environment improvements after a session.
-- **[compound](skills/engineering/compound/SKILL.md)**: Capture recurring mistakes into rules, steering files, or skills.
 
 ### Engineering: model-invoked
 
@@ -269,7 +360,7 @@ reached by the agent when the task fits.
 ├── skills/
 │   ├── engineering/          # daily code work + workflow additions
 │   └── productivity/         # grilling, handoff, writing for agents
-├── templates/                # obligations, checkpoint, CLAUDE.md, AGENTS.md
+├── templates/                # spec, plan, state, obligations, CLAUDE.md, AGENTS.md
 ├── scripts/
 │   ├── install.sh            # Bash installer
 │   ├── install.ps1           # PowerShell installer

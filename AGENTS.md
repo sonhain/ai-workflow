@@ -4,16 +4,26 @@ This repository's skill source of truth is `skills/`. Promoted skills live in
 `skills/engineering/` and `skills/productivity/`. Do not put a `SKILL.md` at
 the bucket level.
 
+## Canonical workflow (Steps 0-7)
+
+`/size-task` -> `/grill-to-doc` -> `/plan` -> `/implement` -> `/verify` ->
+`/independent-review` -> `/human-approval` -> `/compound`.
+
+| Size | Path |
+| --- | --- |
+| S | `3 -> 4 -> 7` |
+| M | `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7` |
+| L | Same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding` |
+
+File conventions: `docs/specs/<task>.md`, `docs/specs/<task>.plan.md`,
+`docs/specs/<task>.state.md`. Obligations: `docs/obligations.md`.
+
+Imported `mattpocock/skills` remain composable building blocks.
+
 ## Verify
 
 Run `make verify` before claiming done. It validates every `SKILL.md`, the
 plugin and marketplace manifests, and smoke-tests the Bash installer.
-
-## Daily loop
-
-`/grill-with-docs` -> `/implement` -> `/code-review` -> `/retro` / `/compound`.
-Use `/long-horizon-coding` for multi-session work. Obligation record:
-`docs/obligations.md`. Checkpoint: `docs/checkpoint.md`.
 
 ## Invocation
 

@@ -23,5 +23,8 @@ listed="$(bash "$REPO/scripts/install.sh" --list)"
 printf '%s\n' "$listed" | grep -qx "setup-ai-workflow"
 printf '%s\n' "$listed" | grep -qx "setup-matt-pocock-skills"
 printf '%s\n' "$listed" | grep -qx "compound"
+printf '%s\n' "$listed" | grep -qx "grill-to-doc"
+printf '%s\n' "$listed" | grep -qx "independent-review"
+printf '%s\n' "$listed" | grep -qx "size-task"
 
 echo "Install smoke test passed."

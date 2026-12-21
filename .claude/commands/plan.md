@@ -1,6 +1,5 @@
-Read the spec at docs/specs/<task-name>.md and the related code, then write
-a plan of small tasks (5 to 30 minutes each). For each task, name the files
-to change and the test that proves it is done. Save to
-docs/specs/<task-name>.plan.md. Do not write code yet.
-
-When the work is larger than one slice, prefer `/to-spec` and `/to-tickets`.
+Run `/plan` when that skill is installed. Otherwise read
+docs/specs/<task>.md and the related code, break the work into 5-30 minute
+tasks, and save docs/specs/<task>.plan.md. Each task names files to modify
+and the test that proves it is done. Do not write code. Wait for human
+approval.

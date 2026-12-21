@@ -134,9 +134,10 @@ The block:
 
 ### Daily loop
 
-grill-with-docs -> to-spec / to-tickets -> implement (tdd + long-horizon-coding)
--> code-review -> retro / compound. See `docs/obligations.md` and
-`docs/checkpoint.md`.
+Canonical flow: `/size-task` -> `/grill-to-doc` -> `/plan` -> `/implement`
+-> `/verify` -> `/independent-review` -> `/human-approval` -> `/compound`.
+Specs live in `docs/specs/<task>.md`, `.plan.md`, and `.state.md`. See
+`docs/obligations.md` and `docs/checkpoint.md`.
 ```
 
 On GitLab, end the `### Issue tracker` summary with: "Write merge request

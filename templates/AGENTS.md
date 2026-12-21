@@ -3,12 +3,13 @@
 Follow `CLAUDE.md` when it exists. Otherwise use this file as the always-on
 pointer set.
 
-## Daily loop
+## Canonical workflow
 
-`/grill-with-docs` -> `/implement` -> `/code-review` -> `/retro` / `/compound`.
-Use `/long-horizon-coding` for multi-session work. Obligation record:
-`docs/obligations.md`. Checkpoint: `docs/checkpoint.md`.
+`/size-task` -> `/grill-to-doc` -> `/plan` -> `/implement` -> `/verify` ->
+`/independent-review` -> `/human-approval` -> `/compound`.
 
-## Verify
+Size S skips to `/implement` -> `/verify` -> `/compound`.
+Size L also writes `docs/specs/<task>.state.md` and uses
+`/long-horizon-coding`.
 
-Run the project's verify command before claiming done.
+Specs: `docs/specs/<task>.md`, `.plan.md`, `.state.md`.

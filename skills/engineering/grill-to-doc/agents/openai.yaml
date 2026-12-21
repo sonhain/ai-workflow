@@ -1,0 +1,5 @@
+interface:
+  display_name: "Grill to Doc"
+  short_description: "Interview, then write a one-page spec"
+policy:
+  allow_implicit_invocation: false

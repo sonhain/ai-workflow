@@ -14,3 +14,4 @@
 | O-4 | portable skills repo | promoted engineering and productivity skills remain installable, including `setup-matt-pocock-skills` | `bash scripts/install.sh --list` | active | 2026-12-21 |
 | O-5 | portable skills repo | skills CLI discovers the promoted skill set from this repository | `npx skills@latest add . --list` | active | 2026-12-21 |
 | O-6 | plugin marketplace | Claude and Cursor plugin manifests list every promoted skill and resolve | `python3 scripts/check-skills.py` | active | 2026-12-21 |
+| O-7 | canonical 0-7 workflow | Steps 0-7 each have a callable skill and the plugin manifests stay in sync | `python3 scripts/check-skills.py` | active | 2026-12-21 |

@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "AI workflow skills as an installable Cursor plugin.",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "plugins": [
     {
       "name": "ai-workflow",
       "source": "./",
-      "description": "Portable AI workflow skills: grilling, spec/ticket flows, TDD, code review, long-horizon continuity, and compound engineering."
+      "description": "Canonical 0-7 hybrid AI coding workflow plus composable engineering and productivity skills."
     }
   ]
 }
