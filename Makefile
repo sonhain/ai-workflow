@@ -1,6 +1,6 @@
 .PHONY: verify check-skills install test-install list-skills
 
-# This repository's verify gate: skill validation + installer smoke test.
+# This repository's verify gate: skill/plugin validation + installer smoke test.
 # Adopting projects should replace this recipe with their own lint/test/build.
 verify: check-skills test-install
 

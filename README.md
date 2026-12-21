@@ -1,7 +1,8 @@
 # AI Workflow Skills
 
 A portable, reusable Agent Skills repository for daily engineering work.
-Install it into any project and use it with Cursor, Claude Code, Codex, and
+Install it as a plugin (auto-updating) or copy the skill files into any
+project and use it with Cursor, Claude Code, Codex, GitHub Copilot, and
 other Agent Skills-compatible tools.
 
 This repo unifies:
@@ -39,10 +40,70 @@ Report two numbers with denominators:
 - **Conformance** = currently required behaviors satisfied / all currently
   required behaviors
 
-## Quick start
+## Plugin installation (auto-updating)
 
-Pick one install route per agent. Installing both a plugin-style copy and a
-second copy of the same skills duplicates them.
+A plugin updates itself. The skills CLI and helper scripts copy editable
+files into your project, and you update those by hand. Pick one route per
+agent. Installing both a plugin and a manual copy gives you every skill
+twice.
+
+### Cursor
+
+1. Open **Customize**.
+2. Choose **From GitHub Repository**.
+3. Enter `https://github.com/sonhain/ai-workflow`.
+4. Install the `ai-workflow` plugin from the `sonhain` marketplace.
+
+The repository ships `.cursor-plugin/marketplace.json` and
+`.cursor-plugin/plugin.json`. Turn on marketplace auto refresh if Cursor
+offers it, so later pushes update the installed plugin.
+
+### Claude Code
+
+```bash
+claude plugin marketplace add sonhain/ai-workflow
+claude plugin install ai-workflow@sonhain
+```
+
+Updates follow the plugin `version` in `.claude-plugin/plugin.json`.
+
+### Codex
+
+```bash
+codex plugin marketplace add sonhain/ai-workflow
+codex plugin add ai-workflow@sonhain
+```
+
+Codex reads `.claude-plugin/` when no `.codex-plugin/` manifest is present.
+Updates itself at startup.
+
+### GitHub Copilot
+
+```bash
+copilot plugin marketplace add sonhain/ai-workflow
+copilot plugin install ai-workflow@sonhain
+```
+
+Then, once, add to `~/.copilot/settings.json` if you want automatic updates:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "sonhain": {
+      "source": { "source": "github", "repo": "sonhain/ai-workflow" },
+      "autoUpdate": true
+    }
+  }
+}
+```
+
+In VS Code, run **Chat: Install Plugin From Source** and enter
+`https://github.com/sonhain/ai-workflow`.
+
+## Manual installation (editable files)
+
+Use this route when you want to edit skill files in the project. Do not
+combine it with the plugin install above in the same agent.
 
 ### skills CLI (Cursor, Claude Code, Codex, and others)
 
@@ -91,28 +152,22 @@ You can also copy `skills/engineering/<name>/` or
 `skills/productivity/<name>/` into those folders by hand. Copy the whole
 skill folder, not only `SKILL.md`.
 
-### Cursor
+### Using skills in Cursor
 
-1. Install with `npx skills@latest add sonhain/ai-workflow -a cursor`, or
-   copy skills into `.cursor/skills/` or `.agents/skills/`.
-2. Type `/` in Agent chat and choose a skill for one message.
-3. Press **Alt+Enter** (Windows) or **Option+Enter** (macOS) to keep a skill
+1. Type `/` in Agent chat and choose a skill for one message.
+2. Press **Alt+Enter** (Windows) or **Option+Enter** (macOS) to keep a skill
    on as a Custom Mode for the whole session. Use this for `tdd`,
    `implement`, or `long-horizon-coding`.
 
-### Claude Code
+### Using skills in Claude Code
 
-Install with `npx skills@latest add sonhain/ai-workflow -a claude-code`, or
-copy skills into `.claude/skills/`. Invoke with `/skill-name`. The legacy
-commands in `.claude/commands/` (`/grill`, `/plan`, `/implement`,
-`/compound`) remain as thin wrappers.
+Invoke with `/skill-name`. The legacy commands in `.claude/commands/`
+(`/grill`, `/plan`, `/implement`, `/compound`) remain as thin wrappers.
 
-### Codex
+### Using skills in Codex
 
-Install with `npx skills@latest add sonhain/ai-workflow -a codex`, or copy
-skills into `.agents/skills/`. Each skill ships `agents/openai.yaml` for
-Codex UI metadata. User-invoked skills set
-`policy.allow_implicit_invocation: false`.
+Each skill ships `agents/openai.yaml` for Codex UI metadata. User-invoked
+skills set `policy.allow_implicit_invocation: false`.
 
 ### After install
 
@@ -127,9 +182,18 @@ Paste this into Cursor, Claude Code, or Codex in any project:
 ```text
 Install and configure the AI workflow from https://github.com/sonhain/ai-workflow in this project.
 
-1. Install the skills for the agent I am using. Prefer:
+1. Install the skills for the agent I am using. Prefer the plugin route
+   when I want auto-updates:
+   - Cursor: Customize -> From GitHub Repository ->
+     https://github.com/sonhain/ai-workflow
+   - Claude Code: claude plugin marketplace add sonhain/ai-workflow
+     then claude plugin install ai-workflow@sonhain
+   - Codex: codex plugin marketplace add sonhain/ai-workflow
+     then codex plugin add ai-workflow@sonhain
+   If I want editable files instead, use:
    npx skills@latest add sonhain/ai-workflow -a cursor
    (use -a claude-code or -a codex when that is the current agent).
+   Do not install both the plugin and a manual copy in the same agent.
    If the CLI is unavailable, copy skill folders into .cursor/skills/,
    .claude/skills/, or .agents/skills/. Include setup-ai-workflow,
    grill-with-docs, implement, tdd, code-review, retro, compound, and
@@ -200,6 +264,8 @@ reached by the agent when the task fits.
 
 ```text
 .
+├── .claude-plugin/           # Claude Code / Codex / Copilot plugin + marketplace
+├── .cursor-plugin/           # Cursor plugin + marketplace
 ├── skills/
 │   ├── engineering/          # daily code work + workflow additions
 │   └── productivity/         # grilling, handoff, writing for agents
@@ -226,8 +292,8 @@ make verify
 ```
 
 This checks every `SKILL.md` for valid YAML frontmatter (`name`,
-`description`), a non-empty body, and valid relative links, then smoke-tests
-the Bash installer.
+`description`), a non-empty body, and valid relative links, validates the
+plugin and marketplace manifests, then smoke-tests the Bash installer.
 
 Adopting projects should keep a single verify command of their own
 (`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, or the Go

@@ -10,19 +10,19 @@
 
 ## What Changed
 
-- Portable skills repository with Matt Pocock skills, workflow additions,
-  install helpers, and validation.
+- Added Claude and Cursor plugin/marketplace manifests, validation, and
+  plugin install docs.
 
 ## Obligation Table State
 
-- Active: O-1, O-2, O-3, O-4
-- Added / Revised / Retired in this unit: O-2, O-3, O-4 added; O-1 kept
-- Retained functionality: 4/4
-- Conformance: 4/4
+- Active: O-1, O-2, O-3, O-4, O-5, O-6
+- Added / Revised / Retired in this unit: O-6 added
+- Retained functionality: 6/6
+- Conformance: 6/6
 
 ## Verification Stages
 
-- Static / lint: `python3 scripts/check-skills.py` passed (31 SKILL.md)
+- Static / lint: `python3 scripts/check-skills.py` passed (31 SKILL.md + manifests)
 - Build: not applicable
 - Unit / integration tests: `bash scripts/test-install.sh` passed
 - Runtime: `npx skills@latest add /workspace --list` found 31 skills

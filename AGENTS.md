@@ -6,8 +6,8 @@ the bucket level.
 
 ## Verify
 
-Run `make verify` before claiming done. It validates every `SKILL.md` and
-smoke-tests the Bash installer.
+Run `make verify` before claiming done. It validates every `SKILL.md`, the
+plugin and marketplace manifests, and smoke-tests the Bash installer.
 
 ## Daily loop
 

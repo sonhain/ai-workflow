@@ -11,11 +11,12 @@
 - Obligation record nằm ở `docs/obligations.md`: chạy lại mọi obligation `active` trước khi báo xong, cập nhật trong cùng commit khi thêm/sửa/bỏ hành vi, không sửa expectation của test đỏ trừ khi yêu cầu đổi rõ ràng.
 - Trước khi dừng giữa chừng/handoff, cập nhật `docs/checkpoint.md`.
 - Skill source of truth là `skills/`. Không đặt `SKILL.md` ở cấp bucket.
+- Plugin manifests: `.claude-plugin/` và `.cursor-plugin/` phải liệt kê đủ mọi skill trong `skills/`.
 
 ## Tech Stack & Commands
 
 - **Stack**: Agent Skills repository (Markdown skills + install/verify scripts)
-- **Verify**: `make verify` (`python3 scripts/check-skills.py` + installer smoke test)
+- **Verify**: `make verify` (`python3 scripts/check-skills.py` gồm skill + plugin manifests, rồi installer smoke test)
 
 ## Project Architecture
 

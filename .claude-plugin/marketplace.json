@@ -1,0 +1,24 @@
+{
+  "name": "sonhain",
+  "owner": {
+    "name": "Son Nguyen Hai",
+    "url": "https://github.com/sonhain"
+  },
+  "description": "AI workflow skills as an installable Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "ai-workflow",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "Portable AI workflow skills: grilling, spec/ticket flows, TDD, code review, long-horizon continuity, and compound engineering.",
+      "category": "engineering",
+      "keywords": [
+        "engineering",
+        "skills",
+        "tdd",
+        "code-review",
+        "grilling"
+      ]
+    }
+  ]
+}

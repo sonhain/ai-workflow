@@ -1,0 +1,17 @@
+{
+  "name": "sonhain",
+  "owner": {
+    "name": "Son Nguyen Hai"
+  },
+  "metadata": {
+    "description": "AI workflow skills as an installable Cursor plugin.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "ai-workflow",
+      "source": "./",
+      "description": "Portable AI workflow skills: grilling, spec/ticket flows, TDD, code review, long-horizon continuity, and compound engineering."
+    }
+  ]
+}
