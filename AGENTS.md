@@ -22,11 +22,26 @@ File conventions: `docs/specs/<task>.md`, `docs/specs/<task>.plan.md`,
 
 Imported `mattpocock/skills` remain composable building blocks.
 
+## Swarm
+
+`/swarm` fans out bounded multi-agent work: Parallel Build, Parallel
+Research, Parallel Review, or Competing Approaches. Declare disjoint file
+ownership before a build fan-out. Default to 2-4 workers. Workers never
+merge to `main` or push. The coordinator integrates with
+`scripts/swarm-worktree.sh` and runs `make verify`.
+
+```bash
+scripts/swarm-worktree.sh create <task> <worker1> [worker2 ...] --base main
+scripts/swarm-worktree.sh status <task>
+scripts/swarm-worktree.sh merge <task> --into <branch>
+scripts/swarm-worktree.sh cleanup <task> --delete-branches
+```
+
 ## Verify
 
 Run `make verify` before claiming done. It validates every `SKILL.md`, the
-plugin and marketplace manifests (Cursor, Claude, Antigravity), and
-smoke-tests the Bash installer.
+plugin and marketplace manifests (Cursor, Claude, Antigravity),
+smoke-tests the Bash installer, and runs the swarm worktree tests.
 
 ## Invocation
 

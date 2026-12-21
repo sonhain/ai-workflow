@@ -39,6 +39,8 @@ Keep using these when the task needs them:
 - `/grill-with-docs`, `/grill-me`, `/grilling`, `/domain-modeling`
 - `/to-spec`, `/to-tickets`, `/implement-spec`, `/wayfinder`
 - `/tdd`, `/code-review`, `/diagnosing-bugs`, `/prototype`, `/research`
+- `/swarm` when the user wants multi-agent parallel work: parallel
+  build, research, review, or competing approaches
 - `/retro` for environment improvements after `/compound` or instead of a
   rule when the fix is a check or navigation pointer
 - `/long-horizon-coding` for obligations and multi-session work

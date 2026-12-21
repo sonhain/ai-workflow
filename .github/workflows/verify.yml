@@ -24,3 +24,6 @@ jobs:
 
       - name: Verify
         run: make verify
+
+      - name: Swarm worktree tests
+        run: make test-swarm
