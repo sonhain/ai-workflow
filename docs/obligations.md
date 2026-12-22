@@ -19,3 +19,4 @@
 | O-9 | size shortcuts | `/s`, `/m`, and `/l` exist and plugin manifests list all 41 skills | `python3 scripts/check-skills.py` | active | 2026-12-21 |
 | O-10 | antigravity plugin | Antigravity manifest is valid, versions stay in sync, and skills install to the Antigravity paths | `python3 scripts/check-skills.py && bash scripts/test-install.sh` | active | 2026-12-21 |
 | O-11 | swarm orchestration | `/swarm` skill exists and `scripts/swarm-worktree.sh` can create, status, merge, and clean isolated worker worktrees | `bash scripts/test-swarm-worktree.sh` | active | 2026-12-21 |
+| O-12 | test integrity | agents never edit, delete, skip, or weaken existing tests to force green; `scripts/check-test-integrity.sh` fails on those changes unless a human override is recorded | `bash scripts/check-test-integrity.sh && bash scripts/test-check-test-integrity.sh` | active | 2026-12-22 |

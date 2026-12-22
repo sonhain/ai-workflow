@@ -19,6 +19,10 @@ read `docs/specs/<task>.state.md` first when it exists.
   `retired by` in `docs/specs/<task>.md` before coding.
 - On verify, re-run active obligation checks and report Retained
   functionality and Conformance with denominators.
+- After a test fails, fix production code only. Never edit, delete, skip,
+  or weaken an existing test to make it pass. Changing an existing test
+  expectation requires **explicit human approval**, not an agent-inferred
+  spec change.
 
 ## Step 3 phases
 

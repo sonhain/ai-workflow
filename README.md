@@ -60,8 +60,9 @@ Save `docs/specs/<task>.plan.md`. No code yet.
 ### Step 3: Test-first + Implement — `/implement`
 
 Work on a dedicated branch, or a git worktree for parallel tasks. Write a
-failing test first, implement until green, make small commits. If something
-is not in the spec, stop and ask.
+failing test first, fix the production code until green, make small
+commits. Never edit an existing test to make it pass. If something is not
+in the spec, stop and ask.
 
 **Size L extras:**
 
@@ -80,13 +81,16 @@ Run lint, typecheck, full tests, and build behind one command:
 ### Step 5: Independent Review — `/independent-review`
 
 Fresh session or subagent with no prior coding chat history. Inputs: the
-spec and `git diff main...HEAD`. Check:
+spec, committed changes (`git diff main...HEAD`), and uncommitted or
+untracked work (`git diff main`, working tree, untracked files). Check:
 
 1. Every acceptance criterion has a test
 2. No out-of-scope changes
 3. Logic bugs, edge cases, error handling
 4. Security (auth/permissions, input validation, data exposure)
 5. Regressions in related modules
+6. Test integrity (no existing test files modified, deleted, renamed,
+   skipped, or weakened without explicit human approval)
 
 List issues by severity with file and line. Do not edit code. Hand findings
 back, then re-run Step 4. Maximum 2 review rounds.
@@ -149,6 +153,76 @@ The coordinator merges, updates `docs/specs/<task>.state.md` and
 
 Size L tasks with 2+ independent parallel tracks should consider `/swarm`
 before `/verify`.
+
+## Test Integrity & Anti-Tampering Guards
+
+After a test fails, agents must fix **production code** only. They must
+never edit, delete, skip (`.skip` / `.only` / `xit` / `xdescribe`), or
+weaken an existing test file (`tests/**`, `**/__tests__/**`, `*.test.*`,
+`*.spec.*`, `*_test.*`, snapshots) to make it pass. If an existing test
+looks wrong, the agent stops, reports the failing output, and waits for
+**explicit human approval**. This rule applies to every size, including S,
+and is not gated on `docs/obligations.md`.
+
+Brand-new test files are allowed so TDD can still write a failing test
+first.
+
+### Checker
+
+```bash
+scripts/check-test-integrity.sh
+scripts/check-test-integrity.sh --base main
+scripts/check-test-integrity.sh --allow-file tests/foo.test.js
+```
+
+The checker compares the working tree and commits against a base ref
+(default: `git merge-base` of `main` and `HEAD`, or `HEAD` when already on
+`main`). It fails if an existing tracked test file was modified, deleted,
+or renamed, or if the diff adds skip/only markers or removes
+`assert`/`expect` lines. Human overrides, all logged:
+
+- `--allow-file <path>`
+- `.ai/test-edit-approved` (one path per line)
+- `ALLOW_TEST_EDIT=1`
+
+`make verify` in this repository runs the checker and
+`scripts/test-check-test-integrity.sh`.
+
+### OS-level lock
+
+```bash
+scripts/test-lock.sh lock tests
+scripts/test-lock.sh status tests
+scripts/test-lock.sh unlock tests
+```
+
+On Unix this uses `chmod -R a-w`. On Windows, for users such as Sơn:
+
+```powershell
+powershell -File scripts/test-lock.ps1 lock tests
+attrib +R /S /D tests\*
+# unlock:
+powershell -File scripts/test-lock.ps1 unlock tests
+attrib -R /S /D tests\*
+```
+
+Unlock before adding a brand-new test if the directory itself is locked.
+
+### Agent hooks
+
+`scripts/guard-test-edits.py` reads PreToolUse JSON from stdin and blocks
+edits to existing test files (exit 2). Copy a template from
+`templates/hooks/`:
+
+| Agent | Template | Destination |
+| --- | --- | --- |
+| Claude Code | `templates/hooks/claude-settings-hooks.json` | merge into `.claude/settings.json` |
+| Cursor | `templates/hooks/cursor-hooks.json` | `.cursor/hooks.json` |
+| Google Antigravity | `templates/hooks/antigravity-hooks.json` | `.agents/hooks.json` |
+
+Third-party agent apps without native hooks should rely on
+`scripts/check-test-integrity.sh` plus `scripts/test-lock.sh` or
+`attrib +R`.
 
 ### Worktree helper quickstart
 
@@ -453,14 +527,19 @@ reached by the agent when the task fits.
 ├── skills/
 │   ├── engineering/          # daily code work + workflow additions
 │   └── productivity/         # grilling, handoff, writing for agents
-├── templates/                # spec, plan, state, obligations, CLAUDE.md, AGENTS.md
+├── templates/                # spec, plan, state, obligations, CLAUDE.md, AGENTS.md, hooks
 ├── scripts/
 │   ├── install.sh            # Bash installer
 │   ├── install.ps1           # PowerShell installer
 │   ├── check-skills.py       # frontmatter, body, relative links
 │   ├── test-install.sh       # installer smoke test
 │   ├── swarm-worktree.sh     # git worktree helper for /swarm
-│   └── test-swarm-worktree.sh
+│   ├── test-swarm-worktree.sh
+│   ├── check-test-integrity.sh
+│   ├── test-check-test-integrity.sh
+│   ├── guard-test-edits.py
+│   ├── test-lock.sh
+│   └── test-lock.ps1
 ├── docs/
 │   ├── obligations.md        # starter obligation table for this repo
 │   ├── checkpoint.md
@@ -479,8 +558,9 @@ make verify
 
 This checks every `SKILL.md` for valid YAML frontmatter (`name`,
 `description`), a non-empty body, and valid relative links, validates the
-plugin and marketplace manifests, smoke-tests the Bash installer, and
-runs the swarm worktree helper tests.
+plugin and marketplace manifests, smoke-tests the Bash installer, runs
+the swarm worktree helper tests, and runs the test-integrity checker
+plus `scripts/test-check-test-integrity.sh`.
 
 Adopting projects should keep a single verify command of their own
 (`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, or the Go

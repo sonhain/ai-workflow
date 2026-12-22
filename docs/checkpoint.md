@@ -6,25 +6,28 @@
 
 ## Branch
 
-- `cursor/portable-ai-workflow-skills-7012`
+- `cursor/test-integrity-guards-8fec`
 
 ## What Changed
 
-- Added Google Antigravity plugin manifest, installer targets, validation,
-  and README install docs. Manifests bumped to 1.3.0.
+- Added an unconditional Test Integrity rule across always-on files and
+  workflow skills, including Size S.
+- Added `scripts/check-test-integrity.sh`, `scripts/test-lock.sh`,
+  `scripts/guard-test-edits.py`, and hook templates.
+- Plugin manifests bumped to 1.5.0.
 
 ## Obligation Table State
 
-- Active: O-1 through O-10
-- Added / Revised / Retired in this unit: O-10 added
-- Retained functionality: 10/10
-- Conformance: 10/10
+- Active: O-1 through O-12
+- Added / Revised / Retired in this unit: O-12 added
+- Retained functionality: 12/12
+- Conformance: 12/12
 
 ## Verification Stages
 
-- Static / lint: `python3 scripts/check-skills.py` passed
+- Static / lint: `python3 scripts/check-skills.py`
 - Build: not applicable
-- Unit / integration tests: `bash scripts/test-install.sh` passed
+- Unit / integration tests: `bash scripts/test-check-test-integrity.sh`
 - Runtime: not applicable
 
 ## Failing Checks

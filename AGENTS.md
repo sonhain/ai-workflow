@@ -4,6 +4,12 @@ This repository's skill source of truth is `skills/`. Promoted skills live in
 `skills/engineering/` and `skills/productivity/`. Do not put a `SKILL.md` at
 the bucket level.
 
+## Test integrity (all sizes, including S)
+
+After a test fails, NEVER edit, delete, skip (`.skip`/`.only`/`xit`/`xdescribe`), or weaken an existing test file (`tests/**`, `**/__tests__/**`, `*.test.*`, `*.spec.*`, `*_test.*`, snapshots) to make it pass. Only fix **production code**. If you believe an existing test is wrong or outdated, **STOP**, report the failing output and your reasoning, and wait for **explicit human approval** before touching any existing test file.
+
+This rule is unconditional. It is not gated on `docs/obligations.md`. The agent must never unilaterally decide that "the spec changed" and then edit an existing test.
+
 ## Canonical workflow (Steps 0-7)
 
 Shortcuts: `/s` (Steps 3-4-7), `/m` (gated 1-7), `/l` (gated 1-7 + phases).
@@ -41,7 +47,10 @@ scripts/swarm-worktree.sh cleanup <task> --delete-branches
 
 Run `make verify` before claiming done. It validates every `SKILL.md`, the
 plugin and marketplace manifests (Cursor, Claude, Antigravity),
-smoke-tests the Bash installer, and runs the swarm worktree tests.
+smoke-tests the Bash installer, runs the swarm worktree tests, and runs
+the test-integrity checker plus its suite.
+
+Recommended extra check: `scripts/check-test-integrity.sh`.
 
 ## Invocation
 

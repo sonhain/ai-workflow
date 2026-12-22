@@ -2,6 +2,12 @@
 
 > Keep this file concise (under 150 lines). Prune monthly.
 
+## Test integrity (all sizes, including S)
+
+After a test fails, NEVER edit, delete, skip (`.skip`/`.only`/`xit`/`xdescribe`), or weaken an existing test file (`tests/**`, `**/__tests__/**`, `*.test.*`, `*.spec.*`, `*_test.*`, snapshots) to make it pass. Only fix **production code**. If you believe an existing test is wrong or outdated, **STOP**, report the failing output and your reasoning, and wait for **explicit human approval** before touching any existing test file.
+
+This rule is unconditional. It is not gated on `docs/obligations.md`. Never unilaterally decide that "the spec changed" and then edit an existing test.
+
 ## Canonical workflow (Steps 0-7)
 
 0. `/size-task` — S: `3 -> 4 -> 7`. M: `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7`. L: same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding`.
@@ -9,7 +15,7 @@
 2. `/plan` — save `docs/specs/<task>.plan.md`. Gate: human approves the plan.
 3. `/implement` — failing test first, small commits. If it is not in the spec, stop and ask.
 4. `/verify` — `make verify` or `pnpm verify`. Gate: must be green.
-5. `/independent-review` — fresh session, spec + `git diff main...HEAD`, five criteria, no code edits, max 2 rounds.
+5. `/independent-review` — fresh session, spec + committed and uncommitted diff vs `main`, six criteria, no code edits, max 2 rounds.
 6. `/human-approval` — human reads the diff and runs the main flow. Mandatory for money, auth, or real data.
 7. `/compound` — at most 3 verifiable lessons; update or delete the spec.
 
@@ -23,6 +29,7 @@
 ## Verify
 
 - **Verify**: `make verify` (or `pnpm verify`)
+- **Test integrity**: `scripts/check-test-integrity.sh`
 
 ## Lessons Learned (Compound)
 

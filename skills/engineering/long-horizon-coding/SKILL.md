@@ -70,8 +70,10 @@ adopting-project template or create the table above before claiming done.
    about a running service.
 8. **Parallel agents only with isolated subtasks** and an integration check
    against the obligation record.
-9. **Never "fix" a red obligation by editing the test expectation** unless the
-   requirement itself changed in this unit and the record says so.
+9. **Never "fix" a red obligation by editing the test expectation.** Require
+   **explicit human approval** before editing any existing test file or
+   expectation. An agent-inferred spec or requirement change is not enough,
+   even when the obligation record is updated.
 
 ## Workflow
 

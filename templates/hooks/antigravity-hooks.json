@@ -1,0 +1,16 @@
+{
+  "guard-test-edits": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 scripts/guard-test-edits.py --format antigravity",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
