@@ -37,3 +37,4 @@ When the shape of that interface is itself in question (how deep the module is, 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
 - **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
+- **Never weaken a failing test to force green.** Once a failing test is written or already exists, never modify, delete, skip (`.skip`/`.only`/`xit`/`xdescribe`), or weaken it to make it pass. Only change production code. If the test itself looks wrong or outdated, stop, report the failing output and your reasoning, and wait for explicit human approval before touching that test file. Writing a brand-new test file is allowed.

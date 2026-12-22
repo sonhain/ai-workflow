@@ -78,8 +78,9 @@ because each worker has its own worktree.
    `docs/specs/<task>.state.md` and `docs/obligations.md` when those
    files apply, then run the single verification gate (`make verify` or
    `/verify`).
-4. **No cheating tests.** Never edit a failing test to force green
-   unless the spec itself changed.
+4. **No cheating tests.** Never edit, delete, skip, or weaken a failing
+   test to force green. Changing an existing test expectation requires
+   **explicit human approval**, not an agent-inferred spec change.
 
 If a worker needs a file it does not own, it stops and reports. You
 re-slice ownership or take the glue yourself.
@@ -124,8 +125,9 @@ Every worker prompt includes:
 - owned files or read-only lens
 - acceptance criteria and stop condition
 - worktree path and branch, when used
-- instruction to stay inside ownership, keep tests honest, and report
-  files changed, tests run, and leftover risks
+- instruction to stay inside ownership, keep tests honest, never edit an
+  existing test without explicit human approval, and report files
+  changed, tests run, and leftover risks
 
 Workers return a short report. They do not open PRs or merge.
 

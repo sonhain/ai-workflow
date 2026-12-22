@@ -26,8 +26,9 @@ The **canonical primary workflow** is the hybrid 0-7 flow. Imported
 3. **`/implement`**: dedicated branch or worktree, failing test first,
    small commits. Size L writes `docs/specs/<task>.state.md`. Uses `/tdd`.
 4. **`/verify`**: `make verify` or `pnpm verify`. Gate: must be green.
-5. **`/independent-review`**: fresh session, spec + `git diff main...HEAD`,
-   five criteria, no code edits, max 2 rounds.
+5. **`/independent-review`**: fresh session, spec + committed and
+   uncommitted diff vs `main`, six criteria (including test integrity),
+   no code edits, max 2 rounds.
 6. **`/human-approval`**: human reads the diff and runs the main flow.
    Mandatory for money, auth/permissions, or real data.
 7. **`/compound`**: at most 3 verifiable lessons; update or delete the spec.

@@ -29,14 +29,17 @@ that already exists.
 2. **Step 2.** Write `docs/specs/<task>.plan.md` with 5-30 minute tasks,
    files, and proving tests. **Stop for human approval.**
 3. **Step 3.** Branch, failing test first, small commits. If it is not in
-   the spec, stop and ask.
+   the spec, stop and ask. After a test fails, fix production code only.
+   Never edit, delete, skip, or weaken an existing test to make it pass.
+   Changing an existing test expectation requires **explicit human
+   approval**, not an agent-inferred spec change.
 4. **Step 4.** Run `make verify` or `pnpm verify`. If `docs/obligations.md`
    exists, re-run active checks and report Retained functionality and
    Conformance with denominators. Gate: must be green.
 5. **Step 5.** Independent review in a fresh subagent, or ask the user to
-   open a fresh chat with the spec and `git diff main...HEAD`. Do not edit
-   code in the review pass. Max 2 fix rounds, re-running Step 4 after
-   fixes.
+   open a fresh chat with the spec, `git diff main...HEAD`, and uncommitted
+   or untracked changes. Do not edit code in the review pass. Max 2 fix
+   rounds, re-running Step 4 after fixes.
 6. **Step 6.** Stop for human approval: read the diff and run the main
    flow in dev.
 7. **Step 7.** At most 3 verifiable lessons. Update `docs/obligations.md`
