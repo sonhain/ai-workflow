@@ -89,6 +89,13 @@ if ! run_checker --base main >"$TMP/out" 2>"$TMP/err"; then
 fi
 pass "adding a brand-new committed test file passes"
 
+printf 'raise SystemExit(0)\n' >>"$WORKDIR/src/add.js"
+if ! run_checker --base main >"$TMP/out" 2>"$TMP/err"; then
+	fail "production edits that mention SystemExit should pass: $(cat "$TMP/err")"
+fi
+pass "production code containing SystemExit does not trip skip detection"
+git -C "$WORKDIR" checkout -- src/add.js
+
 printf '\n// edited\n' >>"$WORKDIR/tests/add.test.js"
 if run_checker --base main >"$TMP/out" 2>"$TMP/err"; then
 	fail "uncommitted modification of an existing test should fail"

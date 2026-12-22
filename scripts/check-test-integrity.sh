@@ -228,16 +228,16 @@ while IFS=$'\t' read -r status path extra; do
 	fi
 done < <(git diff --name-status -M --diff-filter=ACDMRTUXB "$BASE")
 
+SKIP_RE='\.skip\(|\.only\(|(^|[^[:alnum:]_])xit\(|(^|[^[:alnum:]_])xdescribe\(|test\.skip|it\.skip|@pytest\.mark\.skip|t\.Skip\('
+
 # Untracked files: brand-new tests are allowed, but skip markers are not.
 while IFS= read -r path; do
 	[[ -n "$path" ]] || continue
 	if is_approved "$path"; then
 		continue
 	fi
-	if [[ -f "$path" ]] && grep -Eq '\.skip\(|\.only\(|xit\(|xdescribe\(|test\.skip|it\.skip|@pytest\.mark\.skip|t\.Skip\(' "$path"; then
-		if is_test_file "$path"; then
-			record_violation "new test file adds skip/only marker: $path"
-		fi
+	if is_test_file "$path" && [[ -f "$path" ]] && grep -Eq "$SKIP_RE" "$path"; then
+		record_violation "new test file adds skip/only marker: $path"
 	fi
 done < <(git ls-files --others --exclude-standard)
 
@@ -259,7 +259,7 @@ while IFS= read -r line; do
 
 	if [[ "$line" == +* && "$line" != +++* ]]; then
 		added="${line#+}"
-		if printf '%s\n' "$added" | grep -Eq '\.skip\(|\.only\(|xit\(|xdescribe\(|test\.skip|it\.skip|@pytest\.mark\.skip|t\.Skip\('; then
+		if is_test_file "$current_file" && printf '%s\n' "$added" | grep -Eq "$SKIP_RE"; then
 			record_violation "diff adds test-skipping pattern in $current_file: $added"
 		fi
 	fi
