@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "command": "python3 scripts/guard-test-edits.py --format cursor",
+        "matcher": "Write|Delete|Edit|StrReplace",
+        "failClosed": true,
+        "timeout": 10
+      }
+    ]
+  }
+}
