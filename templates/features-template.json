@@ -1,0 +1,11 @@
+[
+  {
+    "id": "F1",
+    "description": "Describe the user-visible behavior",
+    "steps": [
+      "Run the command or UI step that proves this feature",
+      "Confirm the expected result"
+    ],
+    "passes": false
+  }
+]

@@ -486,6 +486,7 @@ reached by the agent when the task fits.
 - **[setup-matt-pocock-skills](skills/engineering/setup-matt-pocock-skills/SKILL.md)**: Original tracker and domain setup; kept so existing references work.
 - **[to-spec](skills/engineering/to-spec/SKILL.md)**: Turn the current conversation into a spec.
 - **[to-tickets](skills/engineering/to-tickets/SKILL.md)**: Break a plan or spec into tracer-bullet tickets.
+- **[harness](skills/engineering/harness/SKILL.md)**: Autonomous long-horizon loop with an independent evaluator for size L multi-feature work.
 - **[swarm](skills/engineering/swarm/SKILL.md)**: Fan out bounded multi-agent work with disjoint ownership and coordinator-only integration.
 - **[implement-spec](skills/engineering/implement-spec/SKILL.md)**: Implement a whole spec on one integration branch.
 - **[wayfinder](skills/engineering/wayfinder/SKILL.md)**: Chart a foggy multi-session effort as decision tickets.
