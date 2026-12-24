@@ -13,7 +13,7 @@ if (!out) {
 
 const allow = [];
 if (role === "evaluator") {
-  allow.push("command(git status)", "command(git diff)", "command(git log)", "command(node)");
+  allow.push("command(git status)", "command(git diff)", "command(git log)", "command(git show)", "command(node)", "command(bash scripts/check-test-integrity.sh)", "command(npx)");
 } else {
   allow.push("command(git)", "command(node)");
 }

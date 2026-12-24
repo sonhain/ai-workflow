@@ -514,11 +514,7 @@ fill_auto_defaults() {
 				EVAL_CMD='codex exec --sandbox read-only --ask-for-approval never "$HARNESS_PROMPT"'
 			fi
 		elif [[ "$agent_kind" == "agy" ]]; then
-			if [[ "${HARNESS_UI:-0}" == "1" ]]; then
-				EVAL_CMD='agy -p "$HARNESS_PROMPT" --sandbox --settings "$HARNESS_AGY_EVAL_SETTINGS" --output-format json --print-timeout 10m'
-			else
-				EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode plan --sandbox --settings "$HARNESS_AGY_EVAL_SETTINGS" --output-format json --print-timeout 10m'
-			fi
+			EVAL_CMD='agy -p "$HARNESS_PROMPT" --sandbox --settings "$HARNESS_AGY_EVAL_SETTINGS" --output-format json --print-timeout 10m'
 		elif [[ "$agent_kind" == "cursor" ]]; then
 			EVAL_CMD="$(cursor_cli_bin)"' -p --mode ask --trust "$HARNESS_PROMPT"'
 		else
