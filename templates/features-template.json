@@ -6,6 +6,11 @@
       "Run the command or UI step that proves this feature",
       "Confirm the expected result"
     ],
+    "ui_steps": [
+      { "action": "goto", "url": "/" },
+      { "action": "click", "role": "button", "name": "Save" },
+      { "action": "expectText", "text": "Saved" }
+    ],
     "passes": false
   }
 ]

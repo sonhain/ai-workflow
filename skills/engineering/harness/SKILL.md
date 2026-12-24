@@ -33,6 +33,8 @@ step.
 4. The human approved the plan.
 
 Feature objects keep `id`, `description`, `steps`, and `passes`.
+Optional `ui_steps` is an array of `{action, ...}` objects for the UI
+evaluator. The contract file must be a top-level JSON array.
 
 ## Find the skill directory
 
@@ -82,8 +84,14 @@ From the target repository, with API keys only in environment variables
 export TASK=<task>
 export AGENT_CMD='...'
 export EVAL_CMD='...'
-bash <skill-dir>/scripts/harness.sh "$TASK"
+bash <skill-dir>/scripts/harness.sh "$TASK" --agent agy
 ```
+
+Pass `--agent agy|claude|codex` for the host that is running the skill.
+Antigravity uses `agy`, Claude Code uses `claude`, Codex uses `codex`.
+Cursor has no supported headless CLI here; ask the user which agent to
+use. Without `--agent`, the harness reads `HARNESS_AGENT`, then
+`CLAUDECODE=1`. Otherwise it exits 1.
 
 The entrypoint opens one isolated worktree through the bundled
 `<skill-dir>/scripts/worktree-helper.sh` (single worker), runs
@@ -92,33 +100,83 @@ It never merges to `main` and never deletes the worktree. Scripts locate
 siblings from their own path and operate on `TARGET_DIR` or the current
 git toplevel.
 
-Prompts: [prompts/generator.md](prompts/generator.md) and
-[prompts/evaluator.md](prompts/evaluator.md). Read them from
-`<skill-dir>/prompts/`.
+Prompts: [prompts/generator.md](prompts/generator.md),
+[prompts/evaluator.md](prompts/evaluator.md), and
+[prompts/evaluator-ui.md](prompts/evaluator-ui.md). The harness resolves
+`<skill-dir>` to an absolute path in the main checkout, exports
+`HARNESS_SKILL_DIR`, `HARNESS_PROMPT_FILE`, and `HARNESS_PROMPT`, and
+runs `AGENT_CMD` / `EVAL_CMD` through bash. Do not rely on
+`$(cat .agents/...)` inside a worktree: `.agents/` is often gitignored.
 
 Claude Code generator:
 
 ```bash
-AGENT_CMD='claude -p "$(cat <skill-dir>/prompts/generator.md)" --permission-mode acceptEdits'
+AGENT_CMD='claude -p "$HARNESS_PROMPT" --permission-mode auto'
 ```
 
 Claude Code evaluator:
 
 ```bash
-EVAL_CMD='claude -p "$(cat <skill-dir>/prompts/evaluator.md)" --permission-mode plan'
+EVAL_CMD='claude -p "$HARNESS_PROMPT" --permission-mode plan'
 ```
+
+`--permission-mode auto` lets a classifier review unattended generator
+actions. `acceptEdits` still prompts for shell commands such as
+`npm test`. Do not use `bypassPermissions` unless the run is inside an
+isolated container or VM. The evaluator stays read-only through the
+prompt and the git gate; `plan` or `auto` are both acceptable.
 
 Codex CLI generator:
 
 ```bash
-AGENT_CMD='codex exec "$(cat <skill-dir>/prompts/generator.md)"'
+AGENT_CMD='codex exec --sandbox workspace-write --approve-for-me "$HARNESS_PROMPT"'
 ```
 
 Codex CLI evaluator:
 
 ```bash
-EVAL_CMD='codex exec "$(cat <skill-dir>/prompts/evaluator.md)"'
+EVAL_CMD='codex exec --sandbox read-only --ask-for-approval never "$HARNESS_PROMPT"'
 ```
+
+`codex exec` defaults to a read-only sandbox. `--full-auto` is no longer
+supported. The UI evaluator starts a dev server and browser, so Codex
+may need `--sandbox workspace-write` for that prompt. `--yolo` and
+`danger-full-access` belong only in hardened environments.
+
+Antigravity CLI generator:
+
+```bash
+AGENT_CMD='agy -p "$HARNESS_PROMPT" --mode auto --sandbox --output-format json --print-timeout 15m'
+```
+
+Antigravity CLI evaluator:
+
+```bash
+EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode plan --sandbox --output-format json --print-timeout 10m'
+```
+
+Official headless docs: `agy -p` uses cached credentials and exits with
+`authentication required` when a non-interactive run is not signed in.
+`--mode auto` auto-approves workspace edits and sandboxed or safe
+reversible commands. `--mode plan` is the documented research mode for
+the evaluator; the prompt and git gate still keep it read-only. There is
+no separate documented read-only headless flag beyond `--mode plan` and
+`--sandbox`. Do not add `--dangerously-skip-permissions` unless the run
+is isolated. Headless approval failures are soft-denied and still exit
+0, so the harness git gate and verdict JSON remain required. When
+`HARNESS_UI=1`, the UI evaluator may need `--mode auto` because it
+starts a dev server. If `--output-format json` is set, the harness reads
+usage from the envelope and extracts the verdict from `response`.
+
+When this workflow runs from Antigravity, prefer `HARNESS_AGENT=agy`.
+
+Usage: Claude Code `--output-format json` includes `usage` and
+`total_cost_usd`. Codex `codex exec --json` writes a final
+`turn.completed` event with `usage.input_tokens` and
+`usage.output_tokens`; cost is not parsed. Antigravity
+`--output-format json` returns `usage.input_tokens` and
+`usage.output_tokens`; cost is not parsed. Missing usage never fails
+the run. Optional `HARNESS_USAGE_REGEX` can extract a custom line.
 
 The generator must follow `/implement`: failing test first, production
 code only, small commits, and the test-integrity rule. It must not edit
@@ -138,8 +196,35 @@ the file is absent. Set `HARNESS_CHECK_CMD` when the project uses a
 command other than those defaults. The harness scripts themselves do
 not call `make`.
 
-Optional: `MAX_LOOPS` (default 5), `MAX_STUCK` (default 2). Both must be
-positive integers.
+Optional positive integers: `MAX_LOOPS` (default 5), `MAX_STUCK`
+(default 2), `ROUND_TIMEOUT_SEC` (default 900), `EVAL_TIMEOUT_SEC`
+(default 600), `SETUP_TIMEOUT_SEC` (default 600), and `MAX_TOTAL_MIN`
+(wall-clock budget for the whole loop). Tests may set `MAX_TOTAL_SEC`
+as an internal override.
+
+A timed-out agent round is a non-progress round: the harness logs it,
+discards uncommitted files in the harness worktree only, counts it
+toward `stuck`, and continues. A timed-out evaluator records
+`EVAL TIMEOUT <id>` and counts as FAIL.
+
+After the worktree is created, the harness runs `HARNESS_SETUP_CMD`
+once. If that key is unset it auto-detects `pnpm-lock.yaml` →
+`pnpm install --frozen-lockfile --prefer-offline`, `package-lock.json`
+→ `npm ci --prefer-offline`, `yarn.lock` →
+`yarn install --frozen-lockfile`, otherwise it skips. Setup failure
+exits 1.
+
+Each agent round and evaluation appends one JSON line to
+`docs/specs/<task>.harness-log.jsonl` and commits that file on the
+worktree branch. At the end the harness prints a summary of rounds,
+evals, PASS/FAIL, timeouts, duration, tokens, cost, and the log path.
+
+When `HARNESS_UI=1`, use `evaluator-ui.md`. Set `HARNESS_APP_CMD` and
+`HARNESS_APP_URL`. React/Vite example: `npm run dev -- --port 5173` and
+`http://127.0.0.1:5173`. Angular example: `npx ng serve --port 4200`
+and `http://127.0.0.1:4200`. The helper
+`scripts/ui-check.mjs` starts the app, polls the URL, runs Playwright
+from the project's `node_modules`, and never installs browsers.
 
 No-LLM demo against the todo fixture (from this repository, or from an
 installed skill that still contains `scripts/fixtures/`). The fixture
@@ -157,6 +242,7 @@ bash <skill-dir>/scripts/test-harness.sh
 | 1 | Error (invalid contract, dirty tree, generator flipped `passes`, evaluator error, missing env) |
 | 2 | Max stuck: consecutive rounds with no new commit |
 | 3 | Max loops reached with features still failing |
+| 4 | Wall-clock budget exhausted (`STOPPED: time budget`) |
 
 ## After each exit code
 
@@ -172,6 +258,8 @@ bash <skill-dir>/scripts/test-harness.sh
 - **3**: Loops ran out while features still fail. Read the latest
   `EVAL FAIL` lines, continue with a fresh `/harness` run or finish
   remaining features with `/implement`.
+- **4**: The `MAX_TOTAL_MIN` budget ran out. Read the summary and log,
+  then start a fresh run or finish remaining features with `/implement`.
 
 ## Gates after the loop
 

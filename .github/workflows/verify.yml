@@ -32,3 +32,36 @@ jobs:
 
       - name: Test integrity
         run: make test-integrity
+
+  windows-harness:
+    name: Harness on Windows Git Bash
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Harness tests under Git Bash
+        shell: bash
+        run: |
+          node skills/engineering/harness/scripts/test-verify-contract.mjs
+          node skills/engineering/harness/scripts/test-ralph-loop.mjs
+          node skills/engineering/harness/scripts/test-evaluate-feature.mjs
+          node skills/engineering/harness/scripts/test-timeouts-and-log.mjs
+          node skills/engineering/harness/scripts/test-ui-check.mjs
+          node skills/engineering/harness/scripts/test-bash-prompt.mjs
+          bash skills/engineering/harness/scripts/test-worktree-setup.sh
+          bash skills/engineering/harness/scripts/test-resolve-agent.sh
+          bash skills/engineering/harness/scripts/test-run-in-worktree.sh
+          bash skills/engineering/harness/scripts/test-harness.sh
+          bash skills/engineering/l-harness/scripts/test-run-l-harness.sh
+
+      - name: Launch ralph-loop from PowerShell
+        shell: powershell
+        run: powershell -File scripts/test-harness-windows-cmd.ps1

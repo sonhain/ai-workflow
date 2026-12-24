@@ -396,7 +396,20 @@ in `skills/engineering/harness/scripts/`; after install, run
 `bash <skill-dir>/scripts/install-into-project.sh`. `/l-harness` installs
 beside it; Antigravity project copies land in `.agents/skills/l-harness`.
 On Windows, run `bash <l-harness-skill-dir>/scripts/run-l-harness.sh "$TASK"`
-in Git Bash.
+in Git Bash. Before the first loop, run
+`bash <l-harness-skill-dir>/scripts/run-l-harness.sh --doctor "$TASK"`.
+When the workflow runs from Antigravity, set `HARNESS_AGENT=agy` and use
+`agy -p "$HARNESS_PROMPT"`. For an unattended loop between the two human gates, run exactly one
+foreground command:
+`bash <l-harness-skill-dir>/scripts/run-l-harness.sh "$TASK" --auto --agent agy`
+and wait for it. Do not poll with `ps` / `Get-Process`. Check progress
+with `--status "$TASK"`. `--auto` never skips contract approval or the
+human merge.
+
+Antigravity: Settings > Permissions > Permission Preset **Auto**
+(recommended). **Turbo** is unrestricted and not recommended on a
+personal machine. Older IDE builds can use Terminal command auto
+execution with Request Review plus an Allow list.
 
 ### Using skills in Cursor
 

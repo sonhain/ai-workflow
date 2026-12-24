@@ -111,6 +111,43 @@ try {
     assert.ok(result.stdout.trim().startsWith("ERROR:"), result.stdout);
   }
 
+  {
+    const fixture = writeFixture("ui-steps.json", [
+      {
+        ...validItem("F1", false),
+        ui_steps: [
+          { action: "goto", url: "/" },
+          { action: "expectText", text: "Saved" },
+        ],
+      },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), "OK: 0/1 features passing");
+  }
+
+  {
+    const fixture = writeFixture("bad-ui-steps.json", [
+      {
+        ...validItem("F1", false),
+        ui_steps: "nope",
+      },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.ok(result.stdout.trim().startsWith("ERROR:"), result.stdout);
+  }
+
+  {
+    const fixture = writeFixture("wrapper-object.json", {
+      features: [validItem("F1", false)],
+    });
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.ok(result.stdout.includes("top-level array"), result.stdout);
+    assert.ok(result.stdout.includes("{\"features\":[...]}"), result.stdout);
+  }
+
   console.log("OK: all contract verifier tests passed");
 } finally {
   rmSync(tempDir, { recursive: true, force: true });

@@ -9,6 +9,17 @@ SKILL_SRC="${REPO}/skills/engineering/harness"
 FIXTURE_DIR="${SKILL_SRC}/scripts/fixtures/todo"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/test-install-harness.XXXXXX")"
+mkdir -p "${TMP}/cli-shims"
+cat >"${TMP}/cli-shims/claude" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "--version" ]]; then
+	echo "claude shim"
+	exit 0
+fi
+exit 1
+EOF
+chmod +x "${TMP}/cli-shims/claude"
+PATH="${TMP}/cli-shims:$PATH"
 cleanup() {
 	rm -rf "$TMP"
 }
@@ -34,7 +45,8 @@ assert_installed_runtime() {
 	local skill_dir="$1"
 	local name
 	for name in harness.sh ralph-loop.mjs evaluate-feature.mjs verify-contract.mjs \
-		run-in-worktree.sh worktree-helper.sh install-into-project.sh; do
+		run-with-timeout.mjs harness-log.mjs harness-prompt.mjs setup-worktree.mjs ui-check.mjs \
+		run-in-worktree.sh worktree-helper.sh resolve-agent.sh install-into-project.sh; do
 		if [[ ! -f "${skill_dir}/scripts/${name}" ]]; then
 			echo "ERROR: installed skill is missing scripts/${name}"
 			exit 1
@@ -42,6 +54,10 @@ assert_installed_runtime() {
 	done
 	if [[ ! -f "${skill_dir}/prompts/evaluator.md" ]]; then
 		echo "ERROR: installed skill is missing prompts/evaluator.md"
+		exit 1
+	fi
+	if [[ ! -f "${skill_dir}/prompts/evaluator-ui.md" ]]; then
+		echo "ERROR: installed skill is missing prompts/evaluator-ui.md"
 		exit 1
 	fi
 }
@@ -64,8 +80,9 @@ run_installed_demo() {
 		TASK=todo \
 			AGENT_CMD="node ${generator}" \
 			EVAL_CMD="node ${evaluator}" \
+			HARNESS_AGENT=claude \
 			MAX_LOOPS=6 \
-			bash "${skill_dir}/scripts/harness.sh" todo
+			bash "${skill_dir}/scripts/harness.sh" todo --agent claude
 	)"
 	status=$?
 	set -e
@@ -159,8 +176,9 @@ vendor_demo="$(
 	TASK=todo \
 		AGENT_CMD="node ${VENDOR_SKILL}/scripts/fixtures/fake-generator.mjs" \
 		EVAL_CMD="node ${VENDOR_SKILL}/scripts/fixtures/fake-evaluator.mjs" \
+		HARNESS_AGENT=claude \
 		MAX_LOOPS=6 \
-		bash scripts/harness/harness.sh todo
+		bash scripts/harness/harness.sh todo --agent claude
 )"
 vendor_status=$?
 set -e

@@ -25,6 +25,11 @@ test-harness:
 	node skills/engineering/harness/scripts/test-verify-contract.mjs
 	node skills/engineering/harness/scripts/test-ralph-loop.mjs
 	node skills/engineering/harness/scripts/test-evaluate-feature.mjs
+	node skills/engineering/harness/scripts/test-timeouts-and-log.mjs
+	node skills/engineering/harness/scripts/test-ui-check.mjs
+	node skills/engineering/harness/scripts/test-bash-prompt.mjs
+	bash skills/engineering/harness/scripts/test-worktree-setup.sh
+	bash skills/engineering/harness/scripts/test-resolve-agent.sh
 	bash skills/engineering/harness/scripts/test-run-in-worktree.sh
 	bash skills/engineering/harness/scripts/test-harness.sh
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Run the /harness loop from .harness.env, with at most one retry on exit 2 or 3.
 # Never merges, never stores API keys, and never sources unknown keys.
+# --auto fills unset AGENT_CMD / EVAL_CMD with unattended defaults.
+# --status prints progress from the newest harness worktree.
 
 set -euo pipefail
 
-ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK "
+ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH "
 REQUIRED_KEYS="AGENT_CMD EVAL_CMD"
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -12,16 +14,68 @@ skill_dir="$(cd "${script_dir}/.." && pwd)"
 template="${skill_dir}/templates/harness.env.example"
 
 usage() {
-	echo "ERROR: usage: run-l-harness.sh <task>"
+	echo "ERROR: usage: run-l-harness.sh <task> [--auto] [--agent agy|claude|codex] [--allow-mixed-agents]"
+	echo "ERROR: usage: run-l-harness.sh --status <task>"
+	echo "ERROR: usage: run-l-harness.sh --doctor [task] [--agent agy|claude|codex]"
 	exit 1
 }
 
-if [[ $# -ne 1 ]]; then
+auto_flag=0
+status_mode=0
+doctor_mode=0
+allow_mixed=0
+flag_agent=""
+task=""
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		--auto)
+			auto_flag=1
+			shift
+			;;
+		--status)
+			status_mode=1
+			shift
+			;;
+		--doctor)
+			doctor_mode=1
+			shift
+			;;
+		--agent)
+			[[ $# -ge 2 ]] || { echo "ERROR: --agent requires agy, claude, or codex"; exit 1; }
+			flag_agent="$2"
+			shift 2
+			;;
+		--allow-mixed-agents)
+			allow_mixed=1
+			shift
+			;;
+		-h|--help)
+			usage
+			;;
+		--)
+			shift
+			break
+			;;
+		-*)
+			echo "ERROR: unknown option: $1"
+			usage
+			;;
+		*)
+			if [[ -n "$task" ]]; then
+				usage
+			fi
+			task="$1"
+			shift
+			;;
+	esac
+done
+
+if [[ -z "$task" && "$doctor_mode" -ne 1 ]]; then
 	usage
 fi
 
-task="$1"
-if [[ ! "$task" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
+if [[ -n "$task" && ! "$task" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
 	echo "ERROR: TASK must be a lowercase slug (letters, digits, '.', '_' or '-')"
 	exit 1
 fi
@@ -47,6 +101,226 @@ find_harness() {
 	return 1
 }
 
+find_harness_skill() {
+	local sibling="${skill_dir}/../harness"
+	if [[ -f "${sibling}/prompts/generator.md" ]]; then
+		cd "$sibling" && pwd
+		return 0
+	fi
+	return 1
+}
+
+newest_worktree() {
+	local newest=""
+	local candidate
+	shopt -s nullglob
+	for candidate in "${repo_root}/.worktrees/h-${task}-"*/loop; do
+		if [[ -d "$candidate" ]]; then
+			if [[ -z "$newest" || "$candidate" > "$newest" ]]; then
+				newest="$candidate"
+			fi
+		fi
+	done
+	shopt -u nullglob
+	printf '%s' "$newest"
+}
+
+print_status() {
+	local worktree log_file features_file last_line round feature
+	worktree="$(newest_worktree)"
+	if [[ -z "$worktree" ]]; then
+		echo "ERROR: no harness worktree found for ${task}"
+		exit 1
+	fi
+	log_file="${worktree}/docs/specs/${task}.harness-log.jsonl"
+	features_file="${worktree}/docs/specs/${task}.features.json"
+	echo "task: ${task}"
+	echo "worktree: ${worktree}"
+	echo "branch: swarm/$(basename "$(dirname "$worktree")")/loop"
+	round="unknown"
+	feature="unknown"
+	last_line="none"
+	if [[ -f "$log_file" ]]; then
+		last_line="$(tail -n 1 "$log_file")"
+		if command -v node >/dev/null 2>&1; then
+			round="$(
+				node -e '
+					const fs = require("fs");
+					const lines = fs.readFileSync(process.argv[1], "utf8").trim().split(/\n/).filter(Boolean);
+					if (!lines.length) process.exit(0);
+					const last = JSON.parse(lines[lines.length - 1]);
+					process.stdout.write(String(last.round ?? "unknown"));
+				' "$log_file"
+			)"
+			feature="$(
+				node -e '
+					const fs = require("fs");
+					const lines = fs.readFileSync(process.argv[1], "utf8").trim().split(/\n/).filter(Boolean);
+					if (!lines.length) process.exit(0);
+					const last = JSON.parse(lines[lines.length - 1]);
+					process.stdout.write(String(last.feature ?? "unknown"));
+				' "$log_file"
+			)"
+		fi
+	fi
+	if [[ "$feature" == "unknown" && -f "$features_file" ]] && command -v node >/dev/null 2>&1; then
+		feature="$(
+			node -e '
+				const fs = require("fs");
+				const features = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+				const failing = features.find((item) => item.passes !== true);
+				process.stdout.write(failing ? failing.id : "none");
+			' "$features_file"
+		)"
+	fi
+	echo "round: ${round}"
+	echo "feature: ${feature}"
+	echo "last log: ${last_line}"
+}
+
+if [[ "$status_mode" -eq 1 ]]; then
+	print_status
+	exit 0
+fi
+
+doctor_line() {
+	local level="$1"
+	local message="$2"
+	echo "${level}: ${message}"
+	if [[ "$level" == "FAIL" ]]; then
+		doctor_failed=1
+	fi
+}
+
+resolve_bash_path() {
+	local candidate
+	if [[ -n "${HARNESS_BASH:-}" && -x "${HARNESS_BASH}" ]]; then
+		printf '%s' "$HARNESS_BASH"
+		return 0
+	fi
+	if command -v bash >/dev/null 2>&1; then
+		command -v bash
+		return 0
+	fi
+	for candidate in \
+		"/c/Program Files/Git/bin/bash.exe" \
+		"/c/Program Files/Git/usr/bin/bash.exe" \
+		"C:/Program Files/Git/bin/bash.exe"; do
+		if [[ -x "$candidate" ]]; then
+			printf '%s' "$candidate"
+			return 0
+		fi
+	done
+	return 1
+}
+
+run_doctor() {
+	local bash_path node_version harness_skill agent_kind cli
+	doctor_failed=0
+	echo "=== l-harness doctor ==="
+
+	if bash_path="$(resolve_bash_path)"; then
+		doctor_line PASS "bash: ${bash_path}"
+	else
+		doctor_line FAIL "bash not found (set HARNESS_BASH or install Git for Windows)"
+	fi
+
+	if command -v node >/dev/null 2>&1; then
+		node_version="$(node -v 2>/dev/null || true)"
+		doctor_line PASS "node: ${node_version}"
+	else
+		doctor_line FAIL "node is not on PATH"
+	fi
+
+	if command -v git >/dev/null 2>&1; then
+		doctor_line PASS "git: $(git --version)"
+	else
+		doctor_line FAIL "git is not on PATH"
+	fi
+
+	if [[ -f "${repo_root}/.harness.env" ]]; then
+		load_harness_env
+		doctor_line PASS ".harness.env keys are allowlisted"
+	else
+		doctor_line FAIL ".harness.env is missing"
+		AGENT_CMD=""
+		EVAL_CMD=""
+		HARNESS_AGENT=""
+		HARNESS_SETUP_CMD=""
+		HARNESS_BASH=""
+	fi
+
+	if harness_scripts="$(find_harness)" && [[ -f "${harness_scripts}/resolve-agent.sh" ]]; then
+		# shellcheck source=/dev/null
+		source "${harness_scripts}/resolve-agent.sh"
+		if resolve_harness_agent "$flag_agent"; then
+			doctor_line PASS "agent: ${RESOLVED_AGENT} (source: ${AGENT_SOURCE})"
+			agent_kind="$RESOLVED_AGENT"
+			if ! check_agent_mismatch "$allow_mixed"; then
+				doctor_line FAIL "AGENT_CMD/EVAL_CMD CLI does not match resolved agent ${RESOLVED_AGENT}"
+			fi
+		else
+			doctor_line FAIL "could not resolve agent; pass --agent agy|claude|codex"
+			agent_kind=""
+		fi
+	else
+		doctor_line FAIL "cannot find resolve-agent.sh"
+		agent_kind=""
+	fi
+	cli="$agent_kind"
+	if [[ -n "$cli" ]] && command -v "$cli" >/dev/null 2>&1; then
+		doctor_line PASS "${cli}: $("$cli" --version 2>/dev/null | head -n 1)"
+	elif [[ -n "$cli" ]]; then
+		doctor_line FAIL "${cli} is not on PATH"
+	fi
+	if [[ "$cli" == "agy" ]]; then
+		doctor_line WARN "agy headless uses cached credentials; run interactive agy once first. Unauthenticated non-interactive runs exit with authentication required"
+	fi
+
+	if harness_skill="$(find_harness_skill)"; then
+		if [[ -f "${harness_skill}/prompts/generator.md" && -f "${harness_skill}/prompts/evaluator.md" ]]; then
+			doctor_line PASS "prompt files: ${harness_skill}/prompts"
+		else
+			doctor_line FAIL "prompt files missing under ${harness_skill}/prompts"
+		fi
+	else
+		doctor_line FAIL "cannot resolve harness skill directory"
+	fi
+
+	if [[ -f "${repo_root}/pnpm-lock.yaml" ]]; then
+		doctor_line PASS "package manager: pnpm (pnpm-lock.yaml)"
+	elif [[ -f "${repo_root}/package-lock.json" ]]; then
+		doctor_line PASS "package manager: npm (package-lock.json)"
+	elif [[ -f "${repo_root}/yarn.lock" ]]; then
+		doctor_line PASS "package manager: yarn (yarn.lock)"
+	else
+		doctor_line WARN "no pnpm/npm/yarn lockfile; setup will skip unless HARNESS_SETUP_CMD is set"
+	fi
+
+	if [[ -f "${repo_root}/.gitignore" ]] && grep -Eq '(^|/)\.agents(/|$)' "${repo_root}/.gitignore"; then
+		doctor_line WARN ".agents is gitignored; harness uses absolute HARNESS_SKILL_DIR from the main checkout"
+	else
+		doctor_line PASS ".agents is not gitignored"
+	fi
+
+	if [[ -n "$task" && -f "${repo_root}/docs/specs/${task}.features.json" ]]; then
+		if command -v node >/dev/null 2>&1 && harness_scripts="$(find_harness)"; then
+			if node "${harness_scripts}/verify-contract.mjs" "${repo_root}/docs/specs/${task}.features.json"; then
+				doctor_line PASS "features contract for ${task}"
+			else
+				doctor_line FAIL "features contract for ${task} is invalid"
+			fi
+		fi
+	fi
+
+	if [[ "$doctor_failed" -eq 1 ]]; then
+		echo "DOCTOR: FAIL"
+		exit 1
+	fi
+	echo "DOCTOR: PASS"
+	exit 0
+}
+
 ensure_gitignore() {
 	local gitignore="${repo_root}/.gitignore"
 	if [[ -f "$gitignore" ]] && grep -qx '.harness.env' "$gitignore"; then
@@ -58,7 +332,7 @@ ensure_gitignore() {
 	printf '.harness.env\n' >>"$gitignore"
 }
 
-if [[ ! -f "${repo_root}/.harness.env" ]]; then
+if [[ "$doctor_mode" -ne 1 && ! -f "${repo_root}/.harness.env" ]]; then
 	if [[ ! -f "$template" ]]; then
 		echo "ERROR: missing ${template}"
 		exit 1
@@ -80,6 +354,18 @@ load_harness_env() {
 	HARNESS_CHECK_CMD=""
 	MAX_LOOPS=""
 	MAX_STUCK=""
+	ROUND_TIMEOUT_SEC=""
+	EVAL_TIMEOUT_SEC=""
+	MAX_TOTAL_MIN=""
+	HARNESS_APP_CMD=""
+	HARNESS_APP_URL=""
+	HARNESS_UI=""
+	HARNESS_USAGE_REGEX=""
+	HARNESS_AUTO=""
+	HARNESS_AGENT=""
+	HARNESS_SETUP_CMD=""
+	SETUP_TIMEOUT_SEC=""
+	HARNESS_BASH=""
 
 	while IFS= read -r line || [[ -n "$line" ]]; do
 		lineno=$((lineno + 1))
@@ -98,7 +384,7 @@ load_harness_env() {
 		key="${BASH_REMATCH[1]}"
 		value="${BASH_REMATCH[2]}"
 		if [[ "$ALLOWED_KEYS" != *" ${key} "* ]]; then
-			echo "ERROR: disallowed key ${key} in .harness.env (allowed: AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK)"
+			echo "ERROR: disallowed key ${key} in .harness.env (allowed: AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH)"
 			exit 1
 		fi
 		if [[ "$value" == *'$('* || "$value" == *'`'* ]]; then
@@ -113,7 +399,80 @@ load_harness_env() {
 	done <"${repo_root}/.harness.env"
 }
 
+warn_dangerous_cmd() {
+	local name="$1"
+	local value="$2"
+	if [[ "$value" == *"--dangerously-skip-permissions"* || "$value" == *"bypassPermissions"* || "$value" == *"--yolo"* || "$value" == *"danger-full-access"* ]]; then
+		echo "WARNING: ${name} uses a permission bypass that is only safe in an isolated VM or container"
+	fi
+	if [[ "$value" == *"--full-auto"* ]]; then
+		echo "WARNING: ${name} contains --full-auto, which Codex no longer supports"
+	fi
+}
+
+fill_auto_defaults() {
+	local harness_skill prompts eval_prompt agent_kind
+	agent_kind="${RESOLVED_AGENT:-${HARNESS_AGENT:-}}"
+	if [[ "$agent_kind" != "claude" && "$agent_kind" != "codex" && "$agent_kind" != "agy" ]]; then
+		echo "ERROR: HARNESS_AGENT must be claude, codex, or agy"
+		exit 1
+	fi
+	if ! harness_skill="$(find_harness_skill)"; then
+		echo "ERROR: --auto needs the harness skill prompts (install /harness beside /l-harness)"
+		exit 1
+	fi
+	export HARNESS_SKILL_DIR="$harness_skill"
+	if [[ -z "$AGENT_CMD" ]]; then
+		if [[ "$agent_kind" == "codex" ]]; then
+			AGENT_CMD='codex exec --sandbox workspace-write --approve-for-me "$HARNESS_PROMPT"'
+		elif [[ "$agent_kind" == "agy" ]]; then
+			AGENT_CMD='agy -p "$HARNESS_PROMPT" --mode auto --sandbox --output-format json --print-timeout 15m'
+		else
+			AGENT_CMD='claude -p "$HARNESS_PROMPT" --permission-mode auto'
+		fi
+	fi
+	if [[ -z "$EVAL_CMD" ]]; then
+		if [[ "$agent_kind" == "codex" ]]; then
+			if [[ "${HARNESS_UI:-0}" == "1" ]]; then
+				EVAL_CMD='codex exec --sandbox workspace-write --approve-for-me "$HARNESS_PROMPT"'
+			else
+				EVAL_CMD='codex exec --sandbox read-only --ask-for-approval never "$HARNESS_PROMPT"'
+			fi
+		elif [[ "$agent_kind" == "agy" ]]; then
+			if [[ "${HARNESS_UI:-0}" == "1" ]]; then
+				EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode auto --sandbox --output-format json --print-timeout 10m'
+			else
+				EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode plan --sandbox --output-format json --print-timeout 10m'
+			fi
+		else
+			EVAL_CMD='claude -p "$HARNESS_PROMPT" --permission-mode plan'
+		fi
+	fi
+}
+
+if [[ "$doctor_mode" -eq 1 ]]; then
+	run_doctor
+fi
+
 load_harness_env
+
+if ! harness_scripts="$(find_harness)"; then
+	echo "ERROR: cannot find harness.sh (looked for sibling ../harness and vendored scripts/harness/)"
+	exit 1
+fi
+# shellcheck source=/dev/null
+source "${harness_scripts}/resolve-agent.sh"
+
+if ! resolve_harness_agent "$flag_agent"; then
+	exit 1
+fi
+print_resolved_agent
+export HARNESS_AGENT="$RESOLVED_AGENT"
+export HARNESS_AGENT_SOURCE="$AGENT_SOURCE"
+
+if [[ "$auto_flag" -eq 1 || "${HARNESS_AUTO}" == "1" ]]; then
+	fill_auto_defaults
+fi
 
 for key in $REQUIRED_KEYS; do
 	if [[ -z "${!key}" ]]; then
@@ -123,21 +482,47 @@ for key in $REQUIRED_KEYS; do
 	fi
 done
 
-if [[ -n "$MAX_LOOPS" && ! "$MAX_LOOPS" =~ ^[1-9][0-9]*$ ]]; then
-	echo "ERROR: MAX_LOOPS must be a positive integer"
+warn_dangerous_cmd AGENT_CMD "$AGENT_CMD"
+warn_dangerous_cmd EVAL_CMD "$EVAL_CMD"
+
+if ! check_agent_mismatch "$allow_mixed"; then
 	exit 1
 fi
-if [[ -n "$MAX_STUCK" && ! "$MAX_STUCK" =~ ^[1-9][0-9]*$ ]]; then
-	echo "ERROR: MAX_STUCK must be a positive integer"
+if ! check_agent_cli_ready "$RESOLVED_AGENT"; then
 	exit 1
 fi
 
-if ! harness_scripts="$(find_harness)"; then
-	echo "ERROR: cannot find harness.sh (looked for sibling ../harness and vendored scripts/harness/)"
+require_positive() {
+	local name="$1"
+	local value="$2"
+	if [[ -n "$value" && ! "$value" =~ ^[1-9][0-9]*$ ]]; then
+		echo "ERROR: ${name} must be a positive integer"
+		exit 1
+	fi
+}
+
+require_positive MAX_LOOPS "$MAX_LOOPS"
+require_positive MAX_STUCK "$MAX_STUCK"
+require_positive ROUND_TIMEOUT_SEC "$ROUND_TIMEOUT_SEC"
+require_positive EVAL_TIMEOUT_SEC "$EVAL_TIMEOUT_SEC"
+require_positive MAX_TOTAL_MIN "$MAX_TOTAL_MIN"
+require_positive SETUP_TIMEOUT_SEC "$SETUP_TIMEOUT_SEC"
+
+if [[ -n "$HARNESS_UI" && "$HARNESS_UI" != "0" && "$HARNESS_UI" != "1" ]]; then
+	echo "ERROR: HARNESS_UI must be 0 or 1"
+	exit 1
+fi
+if [[ -n "$HARNESS_AUTO" && "$HARNESS_AUTO" != "0" && "$HARNESS_AUTO" != "1" ]]; then
+	echo "ERROR: HARNESS_AUTO must be 0 or 1"
+	exit 1
+fi
+if [[ -n "$HARNESS_AGENT" && "$HARNESS_AGENT" != "claude" && "$HARNESS_AGENT" != "codex" && "$HARNESS_AGENT" != "agy" ]]; then
+	echo "ERROR: HARNESS_AGENT must be claude, codex, or agy"
 	exit 1
 fi
 
 export AGENT_CMD EVAL_CMD
+export HARNESS_AGENT HARNESS_AGENT_SOURCE
 if [[ -n "$HARNESS_CHECK_CMD" ]]; then
 	export HARNESS_CHECK_CMD
 fi
@@ -147,12 +532,49 @@ fi
 if [[ -n "$MAX_STUCK" ]]; then
 	export MAX_STUCK
 fi
+if [[ -n "$ROUND_TIMEOUT_SEC" ]]; then
+	export ROUND_TIMEOUT_SEC
+fi
+if [[ -n "$EVAL_TIMEOUT_SEC" ]]; then
+	export EVAL_TIMEOUT_SEC
+fi
+if [[ -n "$MAX_TOTAL_MIN" ]]; then
+	export MAX_TOTAL_MIN
+fi
+if [[ -n "$HARNESS_APP_CMD" ]]; then
+	export HARNESS_APP_CMD
+fi
+if [[ -n "$HARNESS_APP_URL" ]]; then
+	export HARNESS_APP_URL
+fi
+if [[ -n "$HARNESS_UI" ]]; then
+	export HARNESS_UI
+fi
+if [[ -n "$HARNESS_USAGE_REGEX" ]]; then
+	export HARNESS_USAGE_REGEX
+fi
+if [[ -n "$HARNESS_SETUP_CMD" ]]; then
+	export HARNESS_SETUP_CMD
+fi
+if [[ -n "$SETUP_TIMEOUT_SEC" ]]; then
+	export SETUP_TIMEOUT_SEC
+fi
+if [[ -n "$HARNESS_BASH" ]]; then
+	export HARNESS_BASH
+fi
+if harness_skill="$(find_harness_skill)"; then
+	export HARNESS_SKILL_DIR="$harness_skill"
+fi
 export TASK="$task"
 
 run_once() {
 	local output status
 	set +e
-	output="$(bash "${harness_scripts}/harness.sh" "$task" 2>&1)"
+	if [[ "$allow_mixed" -eq 1 ]]; then
+		output="$(bash "${harness_scripts}/harness.sh" "$task" --allow-mixed-agents 2>&1)"
+	else
+		output="$(bash "${harness_scripts}/harness.sh" "$task" 2>&1)"
+	fi
 	status=$?
 	set -e
 	printf '%s\n' "$output"
@@ -205,7 +627,7 @@ if [[ -n "$final_worktree" && -f "${final_worktree}/docs/specs/${task}.features.
 	fi
 fi
 if [[ -n "$final_worktree" && -f "${final_worktree}/docs/specs/${task}.state.md" ]]; then
-	eval_fails="$(grep '^EVAL FAIL ' "${final_worktree}/docs/specs/${task}.state.md" || true)"
+	eval_fails="$(grep -E '^EVAL (FAIL|TIMEOUT) ' "${final_worktree}/docs/specs/${task}.state.md" || true)"
 fi
 
 echo "=== l-harness summary ==="
@@ -224,11 +646,23 @@ else
 	echo "latest EVAL FAIL: none"
 fi
 
+if [[ -n "$final_worktree" && -f "${final_worktree}/docs/specs/${task}.harness-log.jsonl" ]] && command -v node >/dev/null 2>&1; then
+	node --input-type=module -e '
+		import { readLog, summarize, printSummary } from "'"${harness_scripts}"'/harness-log.mjs";
+		const path = process.argv[1];
+		printSummary(summarize(readLog(path), 0), path);
+	' "${final_worktree}/docs/specs/${task}.harness-log.jsonl"
+fi
+
 if [[ "$final_status" -eq 1 ]]; then
 	error_line="$(printf '%s\n' "$final_output" | grep '^ERROR:' | tail -n 1 || true)"
 	if [[ -n "$error_line" ]]; then
 		echo "$error_line"
 	fi
+fi
+
+if [[ "$final_status" -eq 4 ]]; then
+	echo "STOPPED: time budget"
 fi
 
 exit "$final_status"

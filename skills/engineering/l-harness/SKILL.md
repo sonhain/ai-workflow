@@ -62,6 +62,15 @@ exists.
 
 ### 4. Gate 1 — approve the contract
 
+Validate the contract first:
+
+```bash
+node <harness-skill-dir>/scripts/verify-contract.mjs docs/specs/<task>.features.json
+```
+
+The file must be a top-level array. If validation fails, fix it and
+re-run the checker. Do not ask for approval until it prints `OK:`.
+
 **Stop.** Show a summary table of `docs/specs/<task>.features.json`
 (`id`, `description`, `steps`, `passes`). Ask the human to approve or
 edit. Never proceed without explicit approval.
@@ -73,7 +82,11 @@ branch.
 
 Load `.harness.env` from the project root. Allowed keys only:
 
-`AGENT_CMD`, `EVAL_CMD`, `HARNESS_CHECK_CMD`, `MAX_LOOPS`, `MAX_STUCK`
+`AGENT_CMD`, `EVAL_CMD`, `HARNESS_CHECK_CMD`, `MAX_LOOPS`, `MAX_STUCK`,
+`ROUND_TIMEOUT_SEC`, `EVAL_TIMEOUT_SEC`, `MAX_TOTAL_MIN`,
+`SETUP_TIMEOUT_SEC`, `HARNESS_SETUP_CMD`, `HARNESS_APP_CMD`,
+`HARNESS_APP_URL`, `HARNESS_UI`, `HARNESS_USAGE_REGEX`, `HARNESS_AUTO`,
+`HARNESS_AGENT`, `HARNESS_BASH`
 
 If `.harness.env` is missing, create it from
 [templates/harness.env.example](templates/harness.env.example), ensure
@@ -81,17 +94,56 @@ If `.harness.env` is missing, create it from
 it. The file must never contain API keys; keys stay in the user's
 environment.
 
-Then run:
+Before the first run:
 
 ```bash
-bash <skill-dir>/scripts/run-l-harness.sh <task>
+bash <skill-dir>/scripts/run-l-harness.sh --doctor <task>
 ```
 
+The host agent must pass its own identity so the harness spawns the same
+CLI:
+
+- Antigravity: `--agent agy`
+- Claude Code: `--agent claude`
+- Codex: `--agent codex`
+- Cursor: this harness has no supported Cursor headless CLI. Ask the
+  user which of `agy`, `claude`, or `codex` to use.
+
+Resolution order: `--agent`, then `HARNESS_AGENT`, then `CLAUDECODE=1`
+(official Claude Code marker). Codex and Antigravity parent-session
+markers are not used because official docs do not publish one. If none
+match, the helper exits 1 and asks for `--agent`.
+
+Then run exactly **one** foreground command and wait for it:
+
+```bash
+bash <skill-dir>/scripts/run-l-harness.sh <task> --auto --agent agy
+```
+
+Replace `agy` with the host agent. If `AGENT_CMD` / `EVAL_CMD` start
+with a different CLI than the resolved agent, the helper exits 1 unless
+`--allow-mixed-agents` is passed.
+
+Do not poll with `ps`, `Get-Process`, or `ls` loops. Progress comes from
+the script output and `docs/specs/<task>.harness-log.jsonl`. To check
+progress, reuse the same command prefix:
+
+```bash
+bash <skill-dir>/scripts/run-l-harness.sh --status <task>
+```
+
+`--auto` (or `HARNESS_AUTO=1`) fills unset `AGENT_CMD` / `EVAL_CMD` from
+`HARNESS_AGENT=claude|codex|agy` (default `claude`) using `$HARNESS_PROMPT`.
+When this skill runs from Antigravity, set `HARNESS_AGENT=agy`.
+It never skips Gate 1 or Gate 2. When `HARNESS_UI=1`, the evaluator
+prompt is `evaluator-ui.md`.
+
 The helper sources only the allowed keys, runs `harness.sh`, and on exit
-2 or 3 performs at most one automatic retry on a new worktree. Exit 1 is
-not retried. It prints a summary: final exit code, worktree path(s),
-branch(es), still-failing feature ids, and the latest `EVAL FAIL` reasons
-from `state.md` in the worktree.
+2 or 3 performs at most one automatic retry on a new worktree. Exit 1
+and exit 4 are not retried. Exit 4 means `STOPPED: time budget`. It
+prints a summary: final exit code, worktree path(s), branch(es),
+still-failing feature ids, the latest `EVAL FAIL` / `EVAL TIMEOUT`
+reasons, and the harness log summary.
 
 ### 6. After the helper
 
@@ -99,7 +151,32 @@ from `state.md` in the worktree.
   the harness worktree branch.
 - **Exit 2 or 3 after retry:** **Stop.** Report stuck features. Suggest
   editing the features or finishing remaining work with `/implement`.
+- **Exit 4:** **Stop.** Treat it like exit 3, with no automatic retry.
 - **Exit 1:** **Stop.** Show the `ERROR:` line.
+
+## Run unattended
+
+`--auto` only fills generator/evaluator commands. The human still
+approves `features.json` and still merges by hand.
+
+Antigravity App: Settings > Permissions > Permission Preset **Auto**
+(recommended: safe reversible commands run, risky ones pause). Override
+one project under Settings > Projects, or pick a preset in the
+conversation permissions picker. Optionally allow-list:
+
+- `bash .agents/skills/l-harness/scripts/run-l-harness.sh`
+- `bash ./.agents/skills/l-harness/scripts/run-l-harness.sh`
+- `.agents/skills/l-harness/scripts/run-l-harness.sh`
+- `.\.agents\skills\l-harness\scripts\run-l-harness.sh`
+
+On current Antigravity builds, POSIX allow rules prefix-match, while
+Windows PowerShell often needs an exact or `regex:` rule. Add the
+variants above because the agent may invoke the helper differently.
+**Turbo** means no restrictions and is not recommended on a personal
+machine.
+
+Older Antigravity IDE builds: Terminal command auto execution =
+Request Review plus the Allow list, or Always Proceed (high risk).
 
 ### 7. Gate 2 — human approval
 

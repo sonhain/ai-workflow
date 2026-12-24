@@ -1,18 +1,28 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  appendLog,
+  logPath,
+  logRel,
+  parseUsage,
+  printSummary,
+  readLog,
+  summarize,
+} from "./harness-log.mjs";
+import { loadPromptEnv, resolveSkillDir } from "./harness-prompt.mjs";
+import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
 
-const MAX_LOOPS = Number(process.env.MAX_LOOPS ?? "5");
-const MAX_STUCK = Number(process.env.MAX_STUCK ?? "2");
-const AGENT_CMD = process.env.AGENT_CMD;
-const EVAL_CMD = process.env.EVAL_CMD;
 const TARGET_DIR = process.env.TARGET_DIR ?? process.cwd();
 const TASK = process.env.TASK;
+const AGENT_CMD = process.env.AGENT_CMD;
+const EVAL_CMD = process.env.EVAL_CMD;
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const verifierPath = join(scriptDir, "verify-contract.mjs");
 const evaluatePath = join(scriptDir, "evaluate-feature.mjs");
+const loopStarted = Date.now();
 
 function fail(reason) {
   console.log(`ERROR: ${reason}`);
@@ -26,11 +36,27 @@ function requireTask() {
   return TASK;
 }
 
+function readPositive(name, fallback) {
+  try {
+    return parsePositiveInt(name, process.env[name], fallback);
+  } catch (error) {
+    fail(error.message);
+  }
+}
+
 const task = requireTask();
 const featureListRel = join("docs", "specs", `${task}.features.json`);
 const progressRel = join("docs", "specs", `${task}.state.md`);
+const harnessLogRel = logRel(task);
 const featureListPath = join(TARGET_DIR, featureListRel);
 const progressPath = join(TARGET_DIR, progressRel);
+const harnessLogPath = logPath(TARGET_DIR, task);
+
+let MAX_LOOPS;
+let MAX_STUCK;
+let ROUND_TIMEOUT_SEC;
+let EVAL_TIMEOUT_SEC;
+let totalBudgetMs = null;
 
 function git(args) {
   return spawnSync("git", args, {
@@ -57,6 +83,10 @@ function gitStatusPorcelain() {
 
 function readFeatures() {
   return JSON.parse(readFileSync(featureListPath, "utf8"));
+}
+
+function firstFailingFeature() {
+  return readFeatures().find((feature) => feature.passes === false) ?? null;
 }
 
 function passesById(features) {
@@ -91,21 +121,31 @@ function verifyContract() {
   return features.every((feature) => feature.passes === true);
 }
 
-function runAgent(round) {
-  const result = spawnSync(AGENT_CMD, {
-    cwd: TARGET_DIR,
-    env: {
-      ...process.env,
-      LOOP_ROUND: String(round),
-      TASK: task,
-      TARGET_DIR,
-    },
-    shell: true,
-    stdio: "inherit",
-  });
+function assertTargetToplevel() {
+  const result = git(["rev-parse", "--show-toplevel"]);
   if (result.status !== 0) {
-    fail(`agent command failed at round ${round}`);
+    fail("git rev-parse --show-toplevel failed");
   }
+  if (resolve(result.stdout.trim()) !== resolve(TARGET_DIR)) {
+    fail("TARGET_DIR must be the git toplevel of the harness worktree");
+  }
+}
+
+function discardUncommittedInWorktree() {
+  assertTargetToplevel();
+  const reset = git(["reset", "--hard"]);
+  if (reset.status !== 0) {
+    fail("git reset --hard failed in the harness worktree");
+  }
+  const clean = git(["clean", "-fd"]);
+  if (clean.status !== 0) {
+    fail("git clean -fd failed in the harness worktree");
+  }
+}
+
+function stagedOrDirty(paths) {
+  const result = git(["status", "--porcelain", "--", ...paths]);
+  return result.stdout.trim() !== "";
 }
 
 function commitFiles(paths, message) {
@@ -113,14 +153,90 @@ function commitFiles(paths, message) {
   if (add.status !== 0) {
     fail("git add failed");
   }
+  if (!stagedOrDirty(paths) && git(["diff", "--cached", "--quiet"]).status === 0) {
+    return;
+  }
+  const cached = git(["diff", "--cached", "--quiet"]);
+  if (cached.status === 0) {
+    return;
+  }
   const commit = git(["commit", "-m", message]);
   if (commit.status !== 0) {
     fail("git commit failed");
   }
 }
 
-function evaluateFirstFailingFeature() {
-  const failing = readFeatures().find((feature) => feature.passes === false);
+function writeAgentLog(round, featureId, result, newCommit) {
+  const usage = parseUsage(`${result.stdout}\n${result.stderr}`);
+  const record = {
+    ts: new Date().toISOString(),
+    task,
+    round,
+    phase: "agent",
+    feature: featureId,
+    durationMs: result.durationMs,
+    exitCode: result.timedOut ? null : result.status,
+    timedOut: result.timedOut,
+    newCommit,
+  };
+  if (process.env.HARNESS_AGENT) {
+    record.agent = process.env.HARNESS_AGENT;
+  }
+  if (process.env.HARNESS_AGENT_SOURCE) {
+    record.agentSource = process.env.HARNESS_AGENT_SOURCE;
+  }
+  if (result.timedOut) {
+    record.reason = `agent timed out after ${ROUND_TIMEOUT_SEC}s`;
+  }
+  if (usage?.tokens) {
+    record.tokens = usage.tokens;
+  }
+  if (usage?.costUsd !== undefined) {
+    record.costUsd = usage.costUsd;
+  }
+  appendLog(TARGET_DIR, task, record);
+}
+
+function finish(code, message) {
+  if (message) {
+    console.log(message);
+  }
+  const records = readLog(harnessLogPath);
+  printSummary(summarize(records, Date.now() - loopStarted), harnessLogPath);
+  process.exit(code);
+}
+
+function budgetExceeded() {
+  return totalBudgetMs !== null && Date.now() - loopStarted >= totalBudgetMs;
+}
+
+async function runAgent(round) {
+  let promptEnv;
+  try {
+    promptEnv = loadPromptEnv("generator", { task, targetDir: TARGET_DIR });
+  } catch (error) {
+    fail(error.message);
+  }
+  const result = await runTimed(AGENT_CMD, {
+    cwd: TARGET_DIR,
+    env: {
+      ...process.env,
+      ...promptEnv,
+      LOOP_ROUND: String(round),
+      TASK: task,
+      TARGET_DIR,
+    },
+    timeoutSec: ROUND_TIMEOUT_SEC,
+    capture: false,
+  });
+  if (result.bashMissing) {
+    fail(result.stderr || "bash is required to run AGENT_CMD");
+  }
+  return result;
+}
+
+async function evaluateFirstFailingFeature(round) {
+  const failing = firstFailingFeature();
   if (!failing) {
     return;
   }
@@ -134,6 +250,8 @@ function evaluateFirstFailingFeature() {
       EVAL_CMD,
       TARGET_DIR,
       TASK: task,
+      LOOP_ROUND: String(round),
+      EVAL_TIMEOUT_SEC: String(EVAL_TIMEOUT_SEC),
     },
   });
 
@@ -145,44 +263,84 @@ function evaluateFirstFailingFeature() {
   }
 
   if (result.status === 0) {
-    commitFiles([featureListRel], `harness: mark ${failing.id} passing`);
+    commitFiles([featureListRel, harnessLogRel], `harness: mark ${failing.id} passing`);
     return;
   }
 
   if (result.status === 2) {
-    commitFiles([progressRel], `harness: record eval fail ${failing.id}`);
+    commitFiles([progressRel, harnessLogRel], `harness: record eval fail ${failing.id}`);
     return;
   }
 
   process.exit(1);
 }
 
-if (!Number.isInteger(MAX_LOOPS) || MAX_LOOPS < 1) {
-  fail("MAX_LOOPS must be a positive integer");
-}
+MAX_LOOPS = readPositive("MAX_LOOPS", 5);
+MAX_STUCK = readPositive("MAX_STUCK", 2);
+ROUND_TIMEOUT_SEC = readPositive("ROUND_TIMEOUT_SEC", 900);
+EVAL_TIMEOUT_SEC = readPositive("EVAL_TIMEOUT_SEC", 600);
 
-if (!Number.isInteger(MAX_STUCK) || MAX_STUCK < 1) {
-  fail("MAX_STUCK must be a positive integer");
+if (process.env.MAX_TOTAL_SEC !== undefined && String(process.env.MAX_TOTAL_SEC).trim() !== "") {
+  totalBudgetMs = readPositive("MAX_TOTAL_SEC", null) * 1000;
+} else if (process.env.MAX_TOTAL_MIN !== undefined && String(process.env.MAX_TOTAL_MIN).trim() !== "") {
+  totalBudgetMs = readPositive("MAX_TOTAL_MIN", null) * 60 * 1000;
 }
 
 if (!AGENT_CMD) {
   fail("AGENT_CMD is required");
 }
 
+try {
+  resolveBash();
+} catch (error) {
+  fail(error.message);
+}
+
+if (AGENT_CMD.includes("--full-auto")) {
+  console.log("WARNING: AGENT_CMD contains --full-auto, which Codex no longer supports");
+}
+
+const skillDir = resolveSkillDir(TARGET_DIR);
+process.env.HARNESS_SKILL_DIR = skillDir;
+
 if (verifyContract()) {
-  console.log("DONE: all features passing");
-  process.exit(0);
+  finish(0, "DONE: all features passing");
 }
 
 let stuck = 0;
 
 for (let round = 1; round <= MAX_LOOPS; round += 1) {
+  if (budgetExceeded()) {
+    finish(4, "STOPPED: time budget");
+  }
+
   const beforeHash = gitHead();
   const passesBefore = EVAL_CMD ? passesById(readFeatures()) : null;
-  runAgent(round);
-  const afterHash = gitHead();
+  const featureId = firstFailingFeature()?.id ?? null;
+  const agentResult = await runAgent(round);
 
-  if (afterHash !== beforeHash) {
+  if (agentResult.timedOut) {
+    discardUncommittedInWorktree();
+    writeAgentLog(round, featureId, agentResult, false);
+    commitFiles([harnessLogRel], `harness: record agent timeout round ${round}`);
+    stuck += 1;
+    console.log(`TIMEOUT: agent timed out after ${ROUND_TIMEOUT_SEC}s at round ${round}`);
+    if (stuck >= MAX_STUCK) {
+      finish(2, `STOPPED: max stuck (${stuck}/${MAX_STUCK}) at round ${round}`);
+    }
+    if (budgetExceeded()) {
+      finish(4, "STOPPED: time budget");
+    }
+    continue;
+  }
+
+  if (agentResult.status !== 0) {
+    fail(`agent command failed at round ${round}`);
+  }
+
+  const afterHash = gitHead();
+  const newCommit = afterHash !== beforeHash;
+  if (newCommit) {
     stuck = 0;
   } else {
     stuck += 1;
@@ -196,19 +354,26 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
       fail("generator modified passes");
     }
     verifyContract();
-    evaluateFirstFailingFeature();
+  }
+
+  writeAgentLog(round, featureId, agentResult, newCommit);
+  commitFiles([harnessLogRel], `harness: record agent round ${round}`);
+
+  if (EVAL_CMD) {
+    await evaluateFirstFailingFeature(round);
   }
 
   if (verifyContract()) {
-    console.log(`DONE: all features passing at round ${round}`);
-    process.exit(0);
+    finish(0, `DONE: all features passing at round ${round}`);
   }
 
   if (stuck >= MAX_STUCK) {
-    console.log(`STOPPED: max stuck (${stuck}/${MAX_STUCK}) at round ${round}`);
-    process.exit(2);
+    finish(2, `STOPPED: max stuck (${stuck}/${MAX_STUCK}) at round ${round}`);
+  }
+
+  if (budgetExceeded()) {
+    finish(4, "STOPPED: time budget");
   }
 }
 
-console.log(`STOPPED: max loops (${MAX_LOOPS}) reached`);
-process.exit(3);
+finish(3, `STOPPED: max loops (${MAX_LOOPS}) reached`);

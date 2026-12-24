@@ -61,3 +61,8 @@ Recommended extra check: `scripts/check-test-integrity.sh`.
 User-invoked skills set `disable-model-invocation: true` and
 `policy.allow_implicit_invocation: false` in `agents/openai.yaml`.
 Model-invoked skills omit both and keep trigger phrasing in `description`.
+
+`/harness` and `/l-harness` run `AGENT_CMD` / `EVAL_CMD` through bash,
+export `$HARNESS_PROMPT` from an absolute skill path, time-limit each
+round, and write `docs/specs/<task>.harness-log.jsonl`. Exit 4 means the
+wall-clock budget ran out.

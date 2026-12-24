@@ -29,6 +29,16 @@ for tool in node git bash sh env cat mkdir rm cp mv ls dirname basename mktemp d
 	link_tool "$tool"
 done
 
+cat >"${BIN}/claude" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "--version" ]]; then
+	echo "claude shim"
+	exit 0
+fi
+exit 1
+EOF
+chmod +x "${BIN}/claude"
+
 if PATH="$BIN" command -v make >/dev/null 2>&1; then
 	echo "ERROR: stripped PATH still finds make"
 	exit 1
@@ -88,8 +98,9 @@ output="$(
 		TASK=todo \
 		AGENT_CMD="node ${SKILL_DIR}/scripts/fixtures/fake-generator.mjs" \
 		EVAL_CMD="node ${SKILL_DIR}/scripts/fixtures/fake-evaluator.mjs" \
+		HARNESS_AGENT=claude \
 		MAX_LOOPS=6 \
-		bash "${SKILL_DIR}/scripts/harness.sh" todo
+		bash "${SKILL_DIR}/scripts/harness.sh" todo --agent claude
 )"
 status=$?
 set -e
