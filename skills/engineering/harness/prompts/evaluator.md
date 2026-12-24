@@ -6,9 +6,15 @@ The task slug is in the `TASK` environment variable. Read
 
 Run these checks, in order:
 
-1. Run the repository verify command: `make verify` when a Makefile
-   `verify` target exists, otherwise `pnpm verify` or the project's
-   documented equivalent.
+1. Run the repository verify command, in this order:
+   - `HARNESS_CHECK_CMD` when that environment variable is set
+   - `node verify.mjs` when `verify.mjs` exists
+   - `make verify` only when `make` is on `PATH` and a Makefile
+     `verify` target exists
+   - `npm test` when `package.json` has a `test` script
+   - otherwise skip the project check and note that no command was found
+   If a check command cannot be started, treat it as
+   `command not found: <name>`, not a null exit status.
 2. Run `scripts/check-test-integrity.sh` only when that file exists in
    the project. Skip this check when the file is absent. Teams may
    vendor the checker into the project if they want it on every clone.
