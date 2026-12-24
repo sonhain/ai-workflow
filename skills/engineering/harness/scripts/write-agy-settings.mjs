@@ -6,12 +6,16 @@ import { dirname } from "node:path";
 
 const out = process.argv[2];
 const role = process.argv[3] ?? "generator";
+const worktree = process.argv[4];
 if (!out) {
-  console.error("ERROR: usage: write-agy-settings.mjs <out.json> <generator|evaluator>");
+  console.error("ERROR: usage: write-agy-settings.mjs <out.json> <generator|evaluator> [worktree]");
   process.exit(1);
 }
 
 const allow = [];
+if (worktree) {
+  allow.push(`read_file(${worktree})`);
+}
 if (role === "evaluator") {
   allow.push("command(git status)", "command(git diff)", "command(git log)", "command(git show)", "command(node)", "command(bash scripts/check-test-integrity.sh)", "command(npx)");
 } else {
