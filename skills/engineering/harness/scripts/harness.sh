@@ -196,12 +196,17 @@ export HARNESS_AGENT_SOURCE="$AGENT_SOURCE"
 export HARNESS_GENERATOR_AGENT="${GENERATOR_AGENT:-$RESOLVED_AGENT}"
 export HARNESS_EVALUATOR_AGENT="${EVALUATOR_AGENT:-$RESOLVED_AGENT}"
 
+timestamp="$(date -u +%Y%m%dt%H%M%Sz)"
+swarm_task="h-${task}-${timestamp}"
+worker="loop"
+worktree_path="${repo_root}/.worktrees/${swarm_task}/${worker}"
+
 if [[ "$RESOLVED_AGENT" == "agy" ]]; then
   agy_settings_dir="$(mktemp -d "${TMPDIR:-/tmp}/harness-agy.XXXXXX")"
   node "$(to_native_path "${script_dir}/write-agy-settings.mjs")" \
-    "$(to_native_path "${agy_settings_dir}/generator.json")" generator >/dev/null
+    "$(to_native_path "${agy_settings_dir}/generator.json")" generator "$(to_native_path "$worktree_path")" >/dev/null
   node "$(to_native_path "${script_dir}/write-agy-settings.mjs")" \
-    "$(to_native_path "${agy_settings_dir}/evaluator.json")" evaluator >/dev/null
+    "$(to_native_path "${agy_settings_dir}/evaluator.json")" evaluator "$(to_native_path "$worktree_path")" >/dev/null
   export HARNESS_AGY_SETTINGS="$(to_native_path "${agy_settings_dir}/generator.json")"
   export HARNESS_AGY_EVAL_SETTINGS="$(to_native_path "${agy_settings_dir}/evaluator.json")"
 fi
@@ -211,9 +216,6 @@ if ! node "$(to_native_path "${script_dir}/verify-contract.mjs")" "$(to_native_p
   exit 1
 fi
 
-timestamp="$(date -u +%Y%m%dt%H%M%Sz)"
-swarm_task="h-${task}-${timestamp}"
-worker="loop"
 start_sha="$(git rev-parse HEAD)"
 
 export TASK="$task"

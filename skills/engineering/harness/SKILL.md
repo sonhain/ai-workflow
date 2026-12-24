@@ -167,6 +167,7 @@ The file allows only `command(git)`, `command(node)`, the package
 manager, and `HARNESS_CHECK_CMD`. The evaluator settings allow
 `git status`, `git diff`, `git log`, `git show`,
 `bash scripts/check-test-integrity.sh`, `npx`, and those check commands.
+Both settings allow file reads inside the current harness worktree.
 Do not add `--dangerously-skip-permissions` unless the run is isolated. Headless approval failures are soft-denied and still exit
 0, so the harness git gate and verdict JSON remain required. When
 `HARNESS_UI=1`, the UI evaluator may need `--mode auto` because it
