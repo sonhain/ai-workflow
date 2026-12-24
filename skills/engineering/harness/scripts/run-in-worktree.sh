@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Thin wrapper: isolate one harness worker with scripts/swarm-worktree.sh.
+# Isolate one harness worker with the bundled worktree helper.
 # Never merges and never deletes the worktree.
 
 set -euo pipefail
@@ -25,20 +25,26 @@ if [[ $# -lt 1 ]]; then
 fi
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
-workflow_root="$(cd "${script_dir}/../.." && pwd)"
-swarm="${workflow_root}/scripts/swarm-worktree.sh"
+helper="${script_dir}/worktree-helper.sh"
 
-if [[ ! -f "$swarm" ]]; then
-  echo "ERROR: missing ${swarm}"
+if [[ ! -f "$helper" ]]; then
+  echo "ERROR: missing ${helper}"
   exit 1
 fi
 
-if ! repo_root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
-  echo "ERROR: not a git repository"
-  exit 1
+if [[ -n "${TARGET_DIR:-}" ]]; then
+  if ! repo_root="$(cd "$TARGET_DIR" && git rev-parse --show-toplevel 2>/dev/null)"; then
+    echo "ERROR: not a git repository"
+    exit 1
+  fi
+else
+  if ! repo_root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
+    echo "ERROR: not a git repository"
+    exit 1
+  fi
 fi
 
-# swarm-worktree.sh resolves the main checkout from git-common-dir.
+# The helper resolves the main checkout from git-common-dir.
 main_root="$(
   cd "$repo_root"
   git_common="$(git rev-parse --git-common-dir)"
@@ -63,7 +69,7 @@ fi
 
 (
   cd "$main_root"
-  bash "$swarm" create "$task" "$worker" --base HEAD
+  bash "$helper" create "$task" "$worker" --base HEAD
 )
 
 set +e

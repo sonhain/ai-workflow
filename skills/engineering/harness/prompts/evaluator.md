@@ -9,7 +9,9 @@ Run these checks, in order:
 1. Run the repository verify command: `make verify` when a Makefile
    `verify` target exists, otherwise `pnpm verify` or the project's
    documented equivalent.
-2. Run `scripts/check-test-integrity.sh` when that file exists.
+2. Run `scripts/check-test-integrity.sh` only when that file exists in
+   the project. Skip this check when the file is absent. Teams may
+   vendor the checker into the project if they want it on every clone.
 3. Run every step listed for `FEATURE_ID` against the real product
    (CLI, tests, or UI as the steps describe).
 
