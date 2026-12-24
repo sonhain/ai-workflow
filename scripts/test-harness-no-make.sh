@@ -35,6 +35,10 @@ if [[ "${1:-}" == "--version" ]]; then
 	echo "claude shim"
 	exit 0
 fi
+if [[ "${1:-}" == "auth" && "${2:-}" == "status" ]]; then
+	echo "logged in"
+	exit 0
+fi
 exit 1
 EOF
 chmod +x "${BIN}/claude"

@@ -139,6 +139,8 @@ HARNESS_RUNTIME = (
 	"scripts/resolve-agent.sh",
 	"scripts/path-normalize.mjs",
 	"scripts/path-normalize.sh",
+	"scripts/permission-denial.mjs",
+	"scripts/write-agy-settings.mjs",
 	"scripts/install-into-project.sh",
 	"prompts/evaluator.md",
 	"prompts/evaluator-ui.md",

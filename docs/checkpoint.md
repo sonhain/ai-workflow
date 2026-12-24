@@ -6,18 +6,18 @@
 
 ## Branch
 
-- `cursor/harness-timeouts-ui-auto-820b`
+- `cursor/harness-agent-resolution-820b`
 
 ## What Changed
 
-- Harness timeouts, jsonl log, UI evaluator, `--auto` / `--status` /
-  `--doctor`, bash spawn, worktree setup, `agy` support, and host-agent
-  resolution (`--agent`).
+- Cursor CLI support, multi-marker agent resolution, auth checks, nested
+  env stripping, empty `agy` output errors, and `--doctor` collection of
+  every problem before a worktree is created.
 
 ## Obligation Table State
 
 - Active: O-1 through O-15
-- Added / Revised / Retired in this unit: O-14 revised, O-15 added
+- Added / Revised / Retired in this unit: none
 - Retained functionality: 15/15
 - Conformance: 15/15
 

@@ -77,6 +77,8 @@ runtime_files=(
 	resolve-agent.sh
 	path-normalize.mjs
 	path-normalize.sh
+	permission-denial.mjs
+	write-agy-settings.mjs
 )
 
 mkdir -p "$dest_dir"

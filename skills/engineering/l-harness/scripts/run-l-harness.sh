@@ -6,17 +6,27 @@
 
 set -euo pipefail
 
-ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH "
+ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED "
 REQUIRED_KEYS="AGENT_CMD EVAL_CMD"
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 skill_dir="$(cd "${script_dir}/.." && pwd)"
 template="${skill_dir}/templates/harness.env.example"
 
+# to_native_path is loaded after the harness scripts directory is known.
+to_native_path() {
+	local value="$1"
+	if command -v cygpath >/dev/null 2>&1; then
+		cygpath -m "$value"
+	else
+		printf '%s' "$value"
+	fi
+}
+
 usage() {
-	echo "ERROR: usage: run-l-harness.sh <task> [--auto] [--agent agy|claude|codex] [--allow-mixed-agents]"
+	echo "ERROR: usage: run-l-harness.sh <task> [--auto] [--agent agy|claude|codex|cursor] [--allow-mixed-agents]"
 	echo "ERROR: usage: run-l-harness.sh --status <task>"
-	echo "ERROR: usage: run-l-harness.sh --doctor [task] [--agent agy|claude|codex]"
+	echo "ERROR: usage: run-l-harness.sh --doctor [task] [--agent agy|claude|codex|cursor]"
 	exit 1
 }
 
@@ -42,7 +52,7 @@ while [[ $# -gt 0 ]]; do
 			shift
 			;;
 		--agent)
-			[[ $# -ge 2 ]] || { echo "ERROR: --agent requires agy, claude, or codex"; exit 1; }
+			[[ $# -ge 2 ]] || { echo "ERROR: --agent requires agy, claude, codex, or cursor"; exit 1; }
 			flag_agent="$2"
 			shift 2
 			;;
@@ -150,7 +160,7 @@ print_status() {
 					if (!lines.length) process.exit(0);
 					const last = JSON.parse(lines[lines.length - 1]);
 					process.stdout.write(String(last.round ?? "unknown"));
-				' "$log_file"
+				' "$(to_native_path "$log_file")"
 			)"
 			feature="$(
 				node -e '
@@ -159,7 +169,7 @@ print_status() {
 					if (!lines.length) process.exit(0);
 					const last = JSON.parse(lines[lines.length - 1]);
 					process.stdout.write(String(last.feature ?? "unknown"));
-				' "$log_file"
+				' "$(to_native_path "$log_file")"
 			)"
 		fi
 	fi
@@ -170,7 +180,7 @@ print_status() {
 				const features = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 				const failing = features.find((item) => item.passes !== true);
 				process.stdout.write(failing ? failing.id : "none");
-			' "$features_file"
+			' "$(to_native_path "$features_file")"
 		)"
 	fi
 	echo "round: ${round}"
@@ -254,13 +264,15 @@ run_doctor() {
 		# shellcheck source=/dev/null
 		source "${harness_scripts}/resolve-agent.sh"
 		if resolve_harness_agent "$flag_agent"; then
-			doctor_line PASS "agent: ${RESOLVED_AGENT} (source: ${AGENT_SOURCE})"
 			agent_kind="$RESOLVED_AGENT"
-			if ! check_agent_mismatch "$allow_mixed"; then
-				doctor_line FAIL "AGENT_CMD/EVAL_CMD CLI does not match resolved agent ${RESOLVED_AGENT}"
+			if [[ "$auto_flag" -eq 1 || "${HARNESS_AUTO}" == "1" ]]; then
+				fill_auto_defaults || doctor_line FAIL "could not fill --auto defaults"
+			fi
+			if ! mismatch_out="$(check_agent_mismatch "$allow_mixed" 2>&1)"; then
+				doctor_line FAIL "${mismatch_out:-AGENT_CMD/EVAL_CMD CLI does not match resolved agent ${RESOLVED_AGENT}}"
 			fi
 		else
-			doctor_line FAIL "could not resolve agent; pass --agent agy|claude|codex"
+			doctor_line FAIL "could not resolve agent; pass --agent agy|claude|codex|cursor"
 			agent_kind=""
 		fi
 	else
@@ -268,13 +280,73 @@ run_doctor() {
 		agent_kind=""
 	fi
 	cli="$agent_kind"
-	if [[ -n "$cli" ]] && command -v "$cli" >/dev/null 2>&1; then
-		doctor_line PASS "${cli}: $("$cli" --version 2>/dev/null | head -n 1)"
-	elif [[ -n "$cli" ]]; then
-		doctor_line FAIL "${cli} is not on PATH"
+	cli_bin="$cli"
+	if [[ "$cli" == "cursor" ]]; then
+		cli_bin="$(cursor_cli_bin)"
+	fi
+	if [[ -n "$cli" ]]; then
+		set +e
+		ready_out="$(check_one_cli_ready "$cli" 2>&1)"
+		ready_status=$?
+		set -e
+		if [[ "$ready_status" -eq 0 ]]; then
+			doctor_line PASS "${cli_bin}: $("$cli_bin" --version 2>/dev/null | head -n 1)"
+			if [[ "$cli" == "agy" ]]; then
+				doctor_line WARN "auth: unverified"
+			elif [[ "$cli" == "cursor" ]]; then
+				doctor_line WARN "cursor-agent status is informational; official docs do not publish its exit code"
+			else
+				doctor_line PASS "auth: ${cli}"
+			fi
+		else
+			doctor_line FAIL "${ready_out}"
+		fi
+		if [[ -n "$ready_out" && "$ready_out" != "auth: unverified" ]]; then
+			printf '%s\n' "$ready_out"
+		fi
 	fi
 	if [[ "$cli" == "agy" ]]; then
 		doctor_line WARN "agy headless uses cached credentials; run interactive agy once first. Unauthenticated non-interactive runs exit with authentication required"
+		doctor_line WARN "agy allow rules: https://antigravity.google/docs/cli/headless/ and https://antigravity.google/docs/cli/reference/ (--settings). Do not use --dangerously-skip-permissions except in an isolated VM."
+	fi
+	if [[ -n "$agent_kind" ]]; then
+		doctor_line PASS "agent: ${RESOLVED_AGENT} (source: ${AGENT_SOURCE})"
+	fi
+	if [[ -n "$cli" ]] && command -v "$cli_bin" >/dev/null 2>&1 && harness_scripts="$(find_harness)"; then
+		smoke_dir="$(mktemp -d "${TMPDIR:-/tmp}/harness-doctor.XXXXXX")"
+		smoke_settings=""
+		if [[ "$cli" == "agy" ]]; then
+			node "$(to_native_path "${harness_scripts}/write-agy-settings.mjs")" \
+				"$(to_native_path "${smoke_dir}/evaluator.json")" evaluator >/dev/null
+			smoke_settings="$(to_native_path "${smoke_dir}/evaluator.json")"
+			smoke_cmd="agy -p \"run: git --version and reply OK\" --sandbox --settings \"${smoke_settings}\" --output-format json --print-timeout 10s"
+		elif [[ "$cli" == "codex" ]]; then
+			smoke_cmd="codex exec --sandbox read-only --ask-for-approval never \"run: git --version and reply OK\""
+		elif [[ "$cli" == "cursor" ]]; then
+			smoke_cmd="${cli_bin} -p --trust \"run: git --version and reply OK\""
+		else
+			smoke_cmd="claude -p \"run: git --version and reply OK\" --permission-mode plan"
+		fi
+		set +e
+		smoke_out="$(bash -lc "$smoke_cmd" 2>&1)"
+		smoke_status=$?
+		set -e
+		if [[ -z "$(printf '%s' "$smoke_out" | tr -d '[:space:]')" ]]; then
+			doctor_line FAIL "agent produced no output"
+		elif grep -Eqi 'headless mode|print mode is disabled|Disable CLI headless' <<<"$smoke_out"; then
+			doctor_line FAIL "Cursor headless mode is disabled by a team admin (Disable CLI headless mode). Ask an admin to allow agent -p, or use an interactive session."
+			printf '%s\n' "$smoke_out"
+		elif grep -Eqi 'denied_actions|permission denied|auto-denied' <<<"$smoke_out"; then
+			doctor_line FAIL "headless smoke test hit a permission denial"
+			printf '%s\n' "$smoke_out"
+			doctor_line WARN "Allow the needed commands, then re-run --doctor. Docs: https://antigravity.google/docs/cli/headless/"
+		elif [[ "$smoke_status" -ne 0 ]]; then
+			doctor_line FAIL "headless smoke test exited ${smoke_status}"
+			printf '%s\n' "$smoke_out"
+		else
+			doctor_line PASS "headless smoke test"
+		fi
+		rm -rf "$smoke_dir"
 	fi
 
 	if harness_skill="$(find_harness_skill)"; then
@@ -305,7 +377,7 @@ run_doctor() {
 
 	if [[ -n "$task" && -f "${repo_root}/docs/specs/${task}.features.json" ]]; then
 		if command -v node >/dev/null 2>&1 && harness_scripts="$(find_harness)"; then
-			if node "${harness_scripts}/verify-contract.mjs" "${repo_root}/docs/specs/${task}.features.json"; then
+			if node "$(to_native_path "${harness_scripts}/verify-contract.mjs")" "$(to_native_path "${repo_root}/docs/specs/${task}.features.json")"; then
 				doctor_line PASS "features contract for ${task}"
 			else
 				doctor_line FAIL "features contract for ${task} is invalid"
@@ -366,6 +438,7 @@ load_harness_env() {
 	HARNESS_SETUP_CMD=""
 	SETUP_TIMEOUT_SEC=""
 	HARNESS_BASH=""
+	HARNESS_STRIP_NESTED=""
 
 	while IFS= read -r line || [[ -n "$line" ]]; do
 		lineno=$((lineno + 1))
@@ -384,7 +457,7 @@ load_harness_env() {
 		key="${BASH_REMATCH[1]}"
 		value="${BASH_REMATCH[2]}"
 		if [[ "$ALLOWED_KEYS" != *" ${key} "* ]]; then
-			echo "ERROR: disallowed key ${key} in .harness.env (allowed: AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH)"
+			echo "ERROR: disallowed key ${key} in .harness.env (allowed: AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED)"
 			exit 1
 		fi
 		if [[ "$value" == *'$('* || "$value" == *'`'* ]]; then
@@ -413,8 +486,8 @@ warn_dangerous_cmd() {
 fill_auto_defaults() {
 	local harness_skill prompts eval_prompt agent_kind
 	agent_kind="${RESOLVED_AGENT:-${HARNESS_AGENT:-}}"
-	if [[ "$agent_kind" != "claude" && "$agent_kind" != "codex" && "$agent_kind" != "agy" ]]; then
-		echo "ERROR: HARNESS_AGENT must be claude, codex, or agy"
+	if [[ "$agent_kind" != "claude" && "$agent_kind" != "codex" && "$agent_kind" != "agy" && "$agent_kind" != "cursor" ]]; then
+		echo "ERROR: HARNESS_AGENT must be claude, codex, agy, or cursor"
 		exit 1
 	fi
 	if ! harness_skill="$(find_harness_skill)"; then
@@ -426,7 +499,9 @@ fill_auto_defaults() {
 		if [[ "$agent_kind" == "codex" ]]; then
 			AGENT_CMD='codex exec --sandbox workspace-write --approve-for-me "$HARNESS_PROMPT"'
 		elif [[ "$agent_kind" == "agy" ]]; then
-			AGENT_CMD='agy -p "$HARNESS_PROMPT" --mode auto --sandbox --output-format json --print-timeout 15m'
+			AGENT_CMD='agy -p "$HARNESS_PROMPT" --sandbox --settings "$HARNESS_AGY_SETTINGS" --output-format json --print-timeout 15m'
+		elif [[ "$agent_kind" == "cursor" ]]; then
+			AGENT_CMD="$(cursor_cli_bin)"' -p --force --trust "$HARNESS_PROMPT"'
 		else
 			AGENT_CMD='claude -p "$HARNESS_PROMPT" --permission-mode auto'
 		fi
@@ -440,10 +515,12 @@ fill_auto_defaults() {
 			fi
 		elif [[ "$agent_kind" == "agy" ]]; then
 			if [[ "${HARNESS_UI:-0}" == "1" ]]; then
-				EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode auto --sandbox --output-format json --print-timeout 10m'
+				EVAL_CMD='agy -p "$HARNESS_PROMPT" --sandbox --settings "$HARNESS_AGY_EVAL_SETTINGS" --output-format json --print-timeout 10m'
 			else
-				EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode plan --sandbox --output-format json --print-timeout 10m'
+				EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode plan --sandbox --settings "$HARNESS_AGY_EVAL_SETTINGS" --output-format json --print-timeout 10m'
 			fi
+		elif [[ "$agent_kind" == "cursor" ]]; then
+			EVAL_CMD="$(cursor_cli_bin)"' -p --mode ask --trust "$HARNESS_PROMPT"'
 		else
 			EVAL_CMD='claude -p "$HARNESS_PROMPT" --permission-mode plan'
 		fi
@@ -466,10 +543,6 @@ source "${harness_scripts}/resolve-agent.sh"
 if ! resolve_harness_agent "$flag_agent"; then
 	exit 1
 fi
-print_resolved_agent
-export HARNESS_AGENT="$RESOLVED_AGENT"
-export HARNESS_AGENT_SOURCE="$AGENT_SOURCE"
-
 if [[ "$auto_flag" -eq 1 || "${HARNESS_AUTO}" == "1" ]]; then
 	fill_auto_defaults
 fi
@@ -488,9 +561,14 @@ warn_dangerous_cmd EVAL_CMD "$EVAL_CMD"
 if ! check_agent_mismatch "$allow_mixed"; then
 	exit 1
 fi
-if ! check_agent_cli_ready "$RESOLVED_AGENT"; then
+if ! check_agent_cli_ready "$allow_mixed"; then
 	exit 1
 fi
+print_resolved_agent
+export HARNESS_AGENT="$RESOLVED_AGENT"
+export HARNESS_AGENT_SOURCE="$AGENT_SOURCE"
+export HARNESS_GENERATOR_AGENT="${GENERATOR_AGENT:-$RESOLVED_AGENT}"
+export HARNESS_EVALUATOR_AGENT="${EVALUATOR_AGENT:-$RESOLVED_AGENT}"
 
 require_positive() {
 	local name="$1"
@@ -516,8 +594,8 @@ if [[ -n "$HARNESS_AUTO" && "$HARNESS_AUTO" != "0" && "$HARNESS_AUTO" != "1" ]];
 	echo "ERROR: HARNESS_AUTO must be 0 or 1"
 	exit 1
 fi
-if [[ -n "$HARNESS_AGENT" && "$HARNESS_AGENT" != "claude" && "$HARNESS_AGENT" != "codex" && "$HARNESS_AGENT" != "agy" ]]; then
-	echo "ERROR: HARNESS_AGENT must be claude, codex, or agy"
+if [[ -n "$HARNESS_AGENT" && "$HARNESS_AGENT" != "claude" && "$HARNESS_AGENT" != "codex" && "$HARNESS_AGENT" != "agy" && "$HARNESS_AGENT" != "cursor" ]]; then
+	echo "ERROR: HARNESS_AGENT must be claude, codex, agy, or cursor"
 	exit 1
 fi
 
@@ -562,6 +640,9 @@ fi
 if [[ -n "$HARNESS_BASH" ]]; then
 	export HARNESS_BASH
 fi
+if [[ -n "$HARNESS_STRIP_NESTED" ]]; then
+	export HARNESS_STRIP_NESTED
+fi
 if harness_skill="$(find_harness_skill)"; then
 	export HARNESS_SKILL_DIR="$harness_skill"
 fi
@@ -571,9 +652,9 @@ run_once() {
 	local output status
 	set +e
 	if [[ "$allow_mixed" -eq 1 ]]; then
-		output="$(bash "${harness_scripts}/harness.sh" "$task" --allow-mixed-agents 2>&1)"
+		output="$(bash "${harness_scripts}/harness.sh" "$task" --agent "$RESOLVED_AGENT" --allow-mixed-agents 2>&1)"
 	else
-		output="$(bash "${harness_scripts}/harness.sh" "$task" 2>&1)"
+		output="$(bash "${harness_scripts}/harness.sh" "$task" --agent "$RESOLVED_AGENT" 2>&1)"
 	fi
 	status=$?
 	set -e
@@ -622,7 +703,7 @@ if [[ -n "$final_worktree" && -f "${final_worktree}/docs/specs/${task}.features.
 				const features = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 				const ids = features.filter((feature) => feature.passes !== true).map((feature) => feature.id);
 				process.stdout.write(ids.length ? ids.join(" ") : "none");
-			' "${final_worktree}/docs/specs/${task}.features.json"
+			' "$(to_native_path "${final_worktree}/docs/specs/${task}.features.json")"
 		)"
 	fi
 fi
@@ -647,11 +728,15 @@ else
 fi
 
 if [[ -n "$final_worktree" && -f "${final_worktree}/docs/specs/${task}.harness-log.jsonl" ]] && command -v node >/dev/null 2>&1; then
-	node --input-type=module -e '
-		import { readLog, summarize, printSummary } from "'"${harness_scripts}"'/harness-log.mjs";
+	log_module="$(
+		node -e 'const { pathToFileURL } = require("node:url"); process.stdout.write(pathToFileURL(process.argv[1]).href);' \
+			"$(to_native_path "${harness_scripts}/harness-log.mjs")"
+	)"
+	node --input-type=module -e "
+		import { readLog, summarize, printSummary } from '${log_module}';
 		const path = process.argv[1];
 		printSummary(summarize(readLog(path), 0), path);
-	' "${final_worktree}/docs/specs/${task}.harness-log.jsonl"
+	" "$(to_native_path "${final_worktree}/docs/specs/${task}.harness-log.jsonl")"
 fi
 
 if [[ "$final_status" -eq 1 ]]; then

@@ -47,6 +47,12 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Keep LF line endings
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - name: Harness tests under Git Bash
         shell: bash
         run: |
@@ -62,6 +68,7 @@ jobs:
           bash skills/engineering/harness/scripts/test-run-in-worktree.sh
           bash skills/engineering/harness/scripts/test-harness.sh
           bash skills/engineering/l-harness/scripts/test-run-l-harness.sh
+          bash skills/engineering/l-harness/scripts/test-l-harness-demo.sh
 
       - name: Launch ralph-loop from PowerShell
         shell: powershell

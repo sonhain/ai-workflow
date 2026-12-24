@@ -79,7 +79,7 @@ set +e
   cd "$worktree_path"
   export TARGET_DIR="$worktree_path"
   if [[ -f "${script_dir}/setup-worktree.mjs" ]]; then
-    node "${script_dir}/setup-worktree.mjs"
+    node "$(to_native_path "${script_dir}/setup-worktree.mjs")"
   fi
   "$@"
 )

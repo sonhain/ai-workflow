@@ -42,6 +42,7 @@ test-harness-no-make:
 
 test-l-harness:
 	bash skills/engineering/l-harness/scripts/test-run-l-harness.sh
+	bash skills/engineering/l-harness/scripts/test-l-harness-demo.sh
 
 list-skills:
 	bash scripts/install.sh --list
