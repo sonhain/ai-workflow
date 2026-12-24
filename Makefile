@@ -1,10 +1,11 @@
-.PHONY: verify check-skills install install-antigravity test-install test-swarm test-integrity test-harness list-skills
+.PHONY: verify check-skills install install-antigravity test-install test-swarm test-integrity test-harness test-install-harness list-skills
 
 # This repository's verify gate: skill/plugin validation + installer smoke test
 # + swarm worktree helper tests + test-integrity checker and suite
-# + autonomous harness contract, loop, evaluator, and demo tests.
+# + autonomous harness contract, loop, evaluator, and demo tests
+# + harness install-route tests (skill scripts must work after install).
 # Adopting projects should replace this recipe with their own lint/test/build.
-verify: check-skills test-install test-swarm test-integrity test-harness
+verify: check-skills test-install test-swarm test-integrity test-harness test-install-harness
 
 check-skills:
 	python3 scripts/check-skills.py
@@ -20,11 +21,14 @@ test-integrity:
 	bash scripts/test-check-test-integrity.sh
 
 test-harness:
-	node scripts/harness/test-verify-contract.mjs
-	node scripts/harness/test-ralph-loop.mjs
-	node scripts/harness/test-evaluate-feature.mjs
-	bash scripts/harness/test-run-in-worktree.sh
-	bash scripts/harness/test-harness.sh
+	node skills/engineering/harness/scripts/test-verify-contract.mjs
+	node skills/engineering/harness/scripts/test-ralph-loop.mjs
+	node skills/engineering/harness/scripts/test-evaluate-feature.mjs
+	bash skills/engineering/harness/scripts/test-run-in-worktree.sh
+	bash skills/engineering/harness/scripts/test-harness.sh
+
+test-install-harness:
+	bash scripts/test-install-harness.sh
 
 list-skills:
 	bash scripts/install.sh --list

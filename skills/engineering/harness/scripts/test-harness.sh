@@ -2,7 +2,6 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
-repo_root="$(cd "${script_dir}/../.." && pwd)"
 fixture_dir="${script_dir}/fixtures/todo"
 temp_root="$(mktemp -d "${TMPDIR:-/tmp}/test-harness.XXXXXX")"
 clone_dir="${temp_root}/todo-fixture"

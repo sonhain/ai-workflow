@@ -49,7 +49,8 @@ scripts/swarm-worktree.sh cleanup <task> --delete-branches
 Run `make verify` before claiming done. It validates every `SKILL.md`, the
 plugin and marketplace manifests (Cursor, Claude, Antigravity),
 smoke-tests the Bash installer, runs the swarm worktree tests, runs
-the test-integrity checker plus its suite, and runs the harness tests.
+the test-integrity checker plus its suite, runs the harness tests, and
+checks that `/harness` still works after a project skill install.
 
 Recommended extra check: `scripts/check-test-integrity.sh`.
 

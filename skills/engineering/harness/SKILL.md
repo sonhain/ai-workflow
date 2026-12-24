@@ -34,48 +34,90 @@ step.
 
 Feature objects keep `id`, `description`, `steps`, and `passes`.
 
+## Find the skill directory
+
+Runtime scripts live next to this file, in `<skill-dir>/scripts/`. After
+any supported install route, use the copy that landed on disk. Do not
+clone `ai-workflow` just to run `/harness`.
+
+| Install route | Typical `<skill-dir>` |
+| --- | --- |
+| Antigravity project (`install.sh --dest antigravity --project`) | `.agents/skills/harness` |
+| Antigravity global | `~/.gemini/config/skills/harness` |
+| Cursor project copy | `.cursor/skills/harness` |
+| Cursor global copy | `~/.cursor/skills/harness` |
+| Claude Code project copy | `.claude/skills/harness` |
+| Claude Code global copy | `~/.claude/skills/harness` |
+| Codex / Copilot / agents | `.agents/skills/harness` or `~/.agents/skills/harness` |
+| Cursor / Claude / Codex / Copilot / Antigravity plugin | the plugin's `skills/engineering/harness` folder |
+
+If the path is unclear, search for `harness/SKILL.md` under the agent
+skill or plugin directory.
+
+Two ways to run:
+
+1. **From the installed skill** (no extra copy):
+   `bash <skill-dir>/scripts/harness.sh "$TASK"`
+2. **Vendor into the project** so the team can commit the scripts:
+
+```bash
+bash <skill-dir>/scripts/install-into-project.sh --target .
+bash scripts/harness/harness.sh "$TASK"
+```
+
+`install-into-project.sh` copies the runtime into
+`<project>/scripts/harness/`. It is idempotent, prints each file it
+writes, and refuses to overwrite a modified file unless `--force` is
+passed.
+
+This repository also keeps `scripts/harness/harness.sh` as a thin
+wrapper around the skill copy, so repo-local docs still work.
+
 ## How to run
 
-From the repository root, with API keys only in environment variables
+From the target repository, with API keys only in environment variables
 (never in files or argv):
 
 ```bash
 export TASK=<task>
 export AGENT_CMD='...'
 export EVAL_CMD='...'
-bash scripts/harness/harness.sh "$TASK"
+bash <skill-dir>/scripts/harness.sh "$TASK"
 ```
 
-The entrypoint opens one isolated worktree through
-`scripts/swarm-worktree.sh` (single worker), runs `scripts/harness/ralph-loop.mjs`,
-and leaves the worktree in place. It never merges to `main` and never
-deletes the worktree.
+The entrypoint opens one isolated worktree through the bundled
+`<skill-dir>/scripts/worktree-helper.sh` (single worker), runs
+`<skill-dir>/scripts/ralph-loop.mjs`, and leaves the worktree in place.
+It never merges to `main` and never deletes the worktree. Scripts locate
+siblings from their own path and operate on `TARGET_DIR` or the current
+git toplevel.
 
 Prompts: [prompts/generator.md](prompts/generator.md) and
-[prompts/evaluator.md](prompts/evaluator.md).
+[prompts/evaluator.md](prompts/evaluator.md). Read them from
+`<skill-dir>/prompts/`.
 
 Claude Code generator:
 
 ```bash
-AGENT_CMD='claude -p "$(cat skills/engineering/harness/prompts/generator.md)" --permission-mode acceptEdits'
+AGENT_CMD='claude -p "$(cat <skill-dir>/prompts/generator.md)" --permission-mode acceptEdits'
 ```
 
 Claude Code evaluator:
 
 ```bash
-EVAL_CMD='claude -p "$(cat skills/engineering/harness/prompts/evaluator.md)" --permission-mode plan'
+EVAL_CMD='claude -p "$(cat <skill-dir>/prompts/evaluator.md)" --permission-mode plan'
 ```
 
 Codex CLI generator:
 
 ```bash
-AGENT_CMD='codex exec "$(cat skills/engineering/harness/prompts/generator.md)"'
+AGENT_CMD='codex exec "$(cat <skill-dir>/prompts/generator.md)"'
 ```
 
 Codex CLI evaluator:
 
 ```bash
-EVAL_CMD='codex exec "$(cat skills/engineering/harness/prompts/evaluator.md)"'
+EVAL_CMD='codex exec "$(cat <skill-dir>/prompts/evaluator.md)"'
 ```
 
 The generator must follow `/implement`: failing test first, production
@@ -83,17 +125,21 @@ code only, small commits, and the test-integrity rule. It must not edit
 `passes`.
 
 The evaluator is read-only. It runs `make verify` (or the project test
-command), `scripts/check-test-integrity.sh` when present, and the
-feature steps, then prints one final JSON line
-`{"verdict":"PASS|FAIL","reason":"..."}` and exits 0.
+command), `scripts/check-test-integrity.sh` only when that file exists
+in the project, and the feature steps, then prints one final JSON line
+`{"verdict":"PASS|FAIL","reason":"..."}` and exits 0. Teams that want
+the integrity checker in every clone can vendor
+`scripts/check-test-integrity.sh` into the project; skip the check when
+the file is absent.
 
 Optional: `MAX_LOOPS` (default 5), `MAX_STUCK` (default 2). Both must be
 positive integers.
 
-No-LLM demo against the todo fixture:
+No-LLM demo against the todo fixture (from this repository, or from an
+installed skill that still contains `scripts/fixtures/`):
 
 ```bash
-bash scripts/harness/test-harness.sh
+bash <skill-dir>/scripts/test-harness.sh
 ```
 
 ## Exit codes

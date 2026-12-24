@@ -388,7 +388,10 @@ Destinations:
 
 You can also copy `skills/engineering/<name>/` or
 `skills/productivity/<name>/` into those folders by hand. Copy the whole
-skill folder, not only `SKILL.md`.
+skill folder, not only `SKILL.md`. The `/harness` skill ships its runtime
+in `skills/engineering/harness/scripts/`; after install, run
+`bash <skill-dir>/scripts/harness.sh "$TASK"` or vendor the scripts with
+`bash <skill-dir>/scripts/install-into-project.sh`.
 
 ### Using skills in Cursor
 
@@ -538,6 +541,8 @@ reached by the agent when the task fits.
 │   ├── test-swarm-worktree.sh
 │   ├── check-test-integrity.sh
 │   ├── test-check-test-integrity.sh
+│   ├── test-install-harness.sh
+│   ├── harness/harness.sh    # thin wrapper around the skill copy
 │   ├── guard-test-edits.py
 │   ├── test-lock.sh
 │   └── test-lock.ps1
@@ -560,8 +565,9 @@ make verify
 This checks every `SKILL.md` for valid YAML frontmatter (`name`,
 `description`), a non-empty body, and valid relative links, validates the
 plugin and marketplace manifests, smoke-tests the Bash installer, runs
-the swarm worktree helper tests, and runs the test-integrity checker
-plus `scripts/test-check-test-integrity.sh`.
+the swarm worktree helper tests, runs the test-integrity checker
+plus `scripts/test-check-test-integrity.sh`, runs the harness tests,
+and checks that `/harness` still works after a project skill install.
 
 Adopting projects should keep a single verify command of their own
 (`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, or the Go

@@ -15,5 +15,5 @@
 ## Next command
 
 ```bash
-TASK=todo scripts/harness/harness.sh todo
+TASK=todo bash <skill-dir>/scripts/harness.sh todo
 ```
