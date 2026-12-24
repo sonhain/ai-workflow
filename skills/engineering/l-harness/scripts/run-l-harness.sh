@@ -728,9 +728,12 @@ else
 fi
 
 if [[ -n "$final_worktree" && -f "${final_worktree}/docs/specs/${task}.harness-log.jsonl" ]] && command -v node >/dev/null 2>&1; then
-	native_scripts="$(to_native_path "${harness_scripts}")"
+	log_module="$(
+		node -e 'const { pathToFileURL } = require("node:url"); process.stdout.write(pathToFileURL(process.argv[1]).href);' \
+			"$(to_native_path "${harness_scripts}/harness-log.mjs")"
+	)"
 	node --input-type=module -e "
-		import { readLog, summarize, printSummary } from '${native_scripts}/harness-log.mjs';
+		import { readLog, summarize, printSummary } from '${log_module}';
 		const path = process.argv[1];
 		printSummary(summarize(readLog(path), 0), path);
 	" "$(to_native_path "${final_worktree}/docs/specs/${task}.harness-log.jsonl")"
