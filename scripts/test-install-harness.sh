@@ -16,6 +16,10 @@ if [[ "${1:-}" == "--version" ]]; then
 	echo "claude shim"
 	exit 0
 fi
+if [[ "${1:-}" == "auth" && "${2:-}" == "status" ]]; then
+	echo "logged in"
+	exit 0
+fi
 exit 1
 EOF
 chmod +x "${TMP}/cli-shims/claude"
@@ -47,7 +51,8 @@ assert_installed_runtime() {
 	for name in harness.sh ralph-loop.mjs evaluate-feature.mjs verify-contract.mjs \
 		run-with-timeout.mjs harness-log.mjs harness-prompt.mjs setup-worktree.mjs ui-check.mjs \
 		run-in-worktree.sh worktree-helper.sh resolve-agent.sh \
-		path-normalize.mjs path-normalize.sh install-into-project.sh; do
+		path-normalize.mjs path-normalize.sh permission-denial.mjs \
+		write-agy-settings.mjs install-into-project.sh; do
 		if [[ ! -f "${skill_dir}/scripts/${name}" ]]; then
 			echo "ERROR: installed skill is missing scripts/${name}"
 			exit 1

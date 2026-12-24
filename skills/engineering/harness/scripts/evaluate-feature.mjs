@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { appendLog, parseUsage } from "./harness-log.mjs";
 import { loadPromptEnv } from "./harness-prompt.mjs";
+import { permissionDenial } from "./permission-denial.mjs";
 import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
 
 const FEATURE_ID = process.env.FEATURE_ID;
@@ -53,8 +54,8 @@ function writeEvalLog(task, result, verdict, reason) {
     reason,
     newCommit: true,
   };
-  if (process.env.HARNESS_AGENT) {
-    record.agent = process.env.HARNESS_AGENT;
+  if (process.env.HARNESS_EVALUATOR_AGENT || process.env.HARNESS_AGENT) {
+    record.agent = process.env.HARNESS_EVALUATOR_AGENT || process.env.HARNESS_AGENT;
   }
   if (process.env.HARNESS_AGENT_SOURCE) {
     record.agentSource = process.env.HARNESS_AGENT_SOURCE;
@@ -150,6 +151,11 @@ if (evalResult.timedOut) {
   writeEvalLog(task, evalResult, "FAIL", `evaluator timed out after ${EVAL_TIMEOUT_SEC}s`);
   console.log(`FAIL: ${FEATURE_ID} - evaluator timed out after ${EVAL_TIMEOUT_SEC}s`);
   process.exit(2);
+}
+
+const evalDenial = permissionDenial(`${evalResult.stdout}\n${evalResult.stderr}`);
+if (evalDenial) {
+  fail(evalDenial);
 }
 
 if (evalResult.status !== 0) {

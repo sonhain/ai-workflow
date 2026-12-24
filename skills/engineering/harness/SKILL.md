@@ -87,11 +87,12 @@ export EVAL_CMD='...'
 bash <skill-dir>/scripts/harness.sh "$TASK" --agent agy
 ```
 
-Pass `--agent agy|claude|codex` for the host that is running the skill.
-Antigravity uses `agy`, Claude Code uses `claude`, Codex uses `codex`.
-Cursor has no supported headless CLI here; ask the user which agent to
-use. Without `--agent`, the harness reads `HARNESS_AGENT`, then
-`CLAUDECODE=1`. Otherwise it exits 1.
+Pass `--agent agy|claude|codex|cursor` for the host that is running the skill.
+Antigravity uses `agy`, Claude Code uses `claude`, Codex uses `codex`,
+Cursor uses `cursor`. Without `--agent`, the harness reads `HARNESS_AGENT`,
+then exactly one parent marker: `CLAUDECODE=1`, `CODEX_THREAD_ID`, or
+`ANTIGRAVITY_CONVERSATION_ID`. Cursor markers are ignored. If more than one
+marker is set, the harness exits 1 and asks for `--agent`.
 
 The entrypoint opens one isolated worktree through the bundled
 `<skill-dir>/scripts/worktree-helper.sh` (single worker), runs
@@ -146,27 +147,59 @@ may need `--sandbox workspace-write` for that prompt. `--yolo` and
 Antigravity CLI generator:
 
 ```bash
-AGENT_CMD='agy -p "$HARNESS_PROMPT" --mode auto --sandbox --output-format json --print-timeout 15m'
+AGENT_CMD='agy -p "$HARNESS_PROMPT" --sandbox --settings "$HARNESS_AGY_SETTINGS" --output-format json --print-timeout 15m'
 ```
 
 Antigravity CLI evaluator:
 
 ```bash
-EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode plan --sandbox --output-format json --print-timeout 10m'
+EVAL_CMD='agy -p "$HARNESS_PROMPT" --mode plan --sandbox --settings "$HARNESS_AGY_EVAL_SETTINGS" --output-format json --print-timeout 10m'
 ```
 
 Official headless docs: `agy -p` uses cached credentials and exits with
 `authentication required` when a non-interactive run is not signed in.
-`--mode auto` auto-approves workspace edits and sandboxed or safe
-reversible commands. `--mode plan` is the documented research mode for
-the evaluator; the prompt and git gate still keep it read-only. There is
-no separate documented read-only headless flag beyond `--mode plan` and
-`--sandbox`. Do not add `--dangerously-skip-permissions` unless the run
-is isolated. Headless approval failures are soft-denied and still exit
+Do not pass `--mode auto`: some accounts cannot use it, and headless
+mode then auto-denies shell commands. The harness writes a session-only
+settings file and passes it with `--settings` (see
+[CLI reference](https://antigravity.google/docs/cli/reference/) and
+[headless permissions](https://antigravity.google/docs/cli/headless/)).
+The file allows only `command(git)`, `command(node)`, the package
+manager, and `HARNESS_CHECK_CMD`. The evaluator settings allow
+`git status`, `git diff`, `git log`, and those check commands.
+`--mode plan` is the documented research mode for the evaluator.
+Do not add `--dangerously-skip-permissions` unless the run is isolated. Headless approval failures are soft-denied and still exit
 0, so the harness git gate and verdict JSON remain required. When
 `HARNESS_UI=1`, the UI evaluator may need `--mode auto` because it
 starts a dev server. If `--output-format json` is set, the harness reads
 usage from the envelope and extracts the verdict from `response`.
+
+Cursor CLI generator (`cursor-agent`, or `agent` if that is the only name on PATH):
+
+```bash
+AGENT_CMD='cursor-agent -p --force --trust "$HARNESS_PROMPT"'
+```
+
+Cursor CLI evaluator:
+
+```bash
+EVAL_CMD='cursor-agent -p --mode ask --trust "$HARNESS_PROMPT"'
+```
+
+Print mode without `--force` only proposes changes. The evaluator must not
+pass `--force`. `--mode ask` is the read-only mode. A team admin can turn
+on Disable CLI headless mode; `--doctor` treats that smoke-test failure as
+an error and says so.
+
+Auth checks run before the worktree is created: `claude auth status`
+(exit 0 logged in, 1 not), `codex login status` (exit 0 logged in), and
+`cursor-agent status` (informational; the exit code is not published).
+Antigravity has no confirmed status command, so the harness prints
+`auth: unverified` and relies on the headless smoke test.
+
+When spawning a child agent, the harness strips `ANTIGRAVITY_*` except
+auth-related names, and unsets `CLAUDECODE`. Set `HARNESS_STRIP_NESTED=0`
+to keep the parent environment. An empty `agy` stdout and stderr is
+`ERROR: agent produced no output`.
 
 When this workflow runs from Antigravity, prefer `HARNESS_AGENT=agy`.
 

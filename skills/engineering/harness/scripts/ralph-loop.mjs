@@ -13,6 +13,7 @@ import {
 } from "./harness-log.mjs";
 import { loadPromptEnv, resolveSkillDir } from "./harness-prompt.mjs";
 import { samePath } from "./path-normalize.mjs";
+import { permissionDenial } from "./permission-denial.mjs";
 import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
 
 const TARGET_DIR = process.env.TARGET_DIR ?? process.cwd();
@@ -180,8 +181,8 @@ function writeAgentLog(round, featureId, result, newCommit) {
     timedOut: result.timedOut,
     newCommit,
   };
-  if (process.env.HARNESS_AGENT) {
-    record.agent = process.env.HARNESS_AGENT;
+  if (process.env.HARNESS_GENERATOR_AGENT || process.env.HARNESS_AGENT) {
+    record.agent = process.env.HARNESS_GENERATOR_AGENT || process.env.HARNESS_AGENT;
   }
   if (process.env.HARNESS_AGENT_SOURCE) {
     record.agentSource = process.env.HARNESS_AGENT_SOURCE;
@@ -333,6 +334,20 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
       finish(4, "STOPPED: time budget");
     }
     continue;
+  }
+
+  const denial = permissionDenial(`${agentResult.stdout}\n${agentResult.stderr}`);
+  if (denial) {
+    fail(denial);
+  }
+
+  const generatorAgent = process.env.HARNESS_GENERATOR_AGENT || process.env.HARNESS_AGENT;
+  if (
+    generatorAgent === "agy" &&
+    String(agentResult.stdout ?? "").trim() === "" &&
+    String(agentResult.stderr ?? "").trim() === ""
+  ) {
+    fail("agent produced no output");
   }
 
   if (agentResult.status !== 0) {

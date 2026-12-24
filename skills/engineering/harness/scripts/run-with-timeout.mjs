@@ -105,9 +105,27 @@ export function runTimed(command, options = {}) {
       return;
     }
 
+    const childEnv = { ...(env ?? process.env) };
+    if (childEnv.HARNESS_STRIP_NESTED !== "0") {
+      const stripped = [];
+      for (const key of Object.keys(childEnv)) {
+        if (key.startsWith("ANTIGRAVITY_") && !/(AUTH|TOKEN|KEY|CREDENTIAL|CONFIG|HOME)/i.test(key)) {
+          delete childEnv[key];
+          stripped.push(key);
+        }
+      }
+      if (childEnv.CLAUDECODE) {
+        delete childEnv.CLAUDECODE;
+        stripped.push("CLAUDECODE");
+      }
+      if (stripped.length) {
+        console.error(`harness: stripped nested agent env: ${stripped.join(" ")}`);
+      }
+    }
+
     const child = spawn(bashPath, ["-lc", command], {
       cwd,
-      env,
+      env: childEnv,
       shell: false,
       detached: process.platform !== "win32",
       windowsHide: true,

@@ -7,6 +7,8 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 skill_dir="$(cd "${script_dir}/.." && pwd)"
+# shellcheck source=path-normalize.sh
+source "${script_dir}/path-normalize.sh"
 
 if [[ -n "${TARGET_DIR:-}" ]]; then
   if ! repo_root="$(cd "$TARGET_DIR" && git rev-parse --show-toplevel 2>/dev/null)"; then
@@ -31,7 +33,7 @@ task=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --agent)
-      [[ $# -ge 2 ]] || { echo "ERROR: --agent requires agy, claude, or codex"; exit 1; }
+      [[ $# -ge 2 ]] || { echo "ERROR: --agent requires agy, claude, codex, or cursor"; exit 1; }
       flag_agent="$2"
       shift 2
       ;;
@@ -173,26 +175,38 @@ if [[ -z "$flag_agent" && -n "${HARNESS_AGENT_SOURCE:-}" && -n "${HARNESS_AGENT:
   RESOLVED_AGENT="$HARNESS_AGENT"
   AGENT_SOURCE="$HARNESS_AGENT_SOURCE"
   case "$RESOLVED_AGENT" in
-    agy|claude|codex) ;;
+    agy|claude|codex|cursor) ;;
     *)
-      echo "ERROR: agent must be agy, claude, or codex"
+      echo "ERROR: agent must be agy, claude, codex, or cursor"
       exit 1
       ;;
   esac
 elif ! resolve_harness_agent "$flag_agent"; then
   exit 1
 fi
-print_resolved_agent
 if ! check_agent_mismatch "$allow_mixed"; then
   exit 1
 fi
-if ! check_agent_cli_ready "$RESOLVED_AGENT"; then
+if ! check_agent_cli_ready "$allow_mixed"; then
   exit 1
 fi
+print_resolved_agent
 export HARNESS_AGENT="$RESOLVED_AGENT"
 export HARNESS_AGENT_SOURCE="$AGENT_SOURCE"
+export HARNESS_GENERATOR_AGENT="${GENERATOR_AGENT:-$RESOLVED_AGENT}"
+export HARNESS_EVALUATOR_AGENT="${EVALUATOR_AGENT:-$RESOLVED_AGENT}"
 
-if ! node "${script_dir}/verify-contract.mjs" "$features"; then
+if [[ "$RESOLVED_AGENT" == "agy" ]]; then
+  agy_settings_dir="$(mktemp -d "${TMPDIR:-/tmp}/harness-agy.XXXXXX")"
+  node "$(to_native_path "${script_dir}/write-agy-settings.mjs")" \
+    "$(to_native_path "${agy_settings_dir}/generator.json")" generator >/dev/null
+  node "$(to_native_path "${script_dir}/write-agy-settings.mjs")" \
+    "$(to_native_path "${agy_settings_dir}/evaluator.json")" evaluator >/dev/null
+  export HARNESS_AGY_SETTINGS="$(to_native_path "${agy_settings_dir}/generator.json")"
+  export HARNESS_AGY_EVAL_SETTINGS="$(to_native_path "${agy_settings_dir}/evaluator.json")"
+fi
+
+if ! node "$(to_native_path "${script_dir}/verify-contract.mjs")" "$(to_native_path "$features")"; then
   echo "ERROR: features contract is invalid"
   exit 1
 fi
@@ -208,7 +222,7 @@ export EVAL_CMD
 
 set +e
 bash "${script_dir}/run-in-worktree.sh" "$swarm_task" "$worker" -- \
-  node "${script_dir}/ralph-loop.mjs"
+  node "$(to_native_path "${script_dir}/ralph-loop.mjs")"
 status=$?
 set -e
 

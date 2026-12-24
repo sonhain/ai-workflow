@@ -22,8 +22,20 @@ if [[ "${1:-}" == "--version" ]]; then
 	echo "shim 0.0.0"
 	exit 0
 fi
-echo "unexpected CLI invocation: $*" >&2
-exit 1
+if [[ "${1:-}" == "auth" && "${2:-}" == "status" ]]; then
+	echo "logged in"
+	exit 0
+fi
+if [[ "${1:-}" == "login" && "${2:-}" == "status" ]]; then
+	echo "logged in"
+	exit 0
+fi
+if [[ "${1:-}" == "status" ]]; then
+	echo "logged in"
+	exit 0
+fi
+echo "OK"
+exit 0
 EOF
 	chmod +x "${cli_shims}/${cli}"
 done
@@ -296,6 +308,10 @@ if [[ "\${1:-}" == "--version" ]]; then
 	echo "claude shim"
 	exit 0
 fi
+if [[ "\${1:-}" == "auth" && "\${2:-}" == "status" ]]; then
+	echo "logged in"
+	exit 0
+fi
 printf '%s\n' "\$*" >>"${shim_log}"
 if printf '%s' "\${HARNESS_PROMPT}" | grep -q evaluator; then
 	exec node "${evaluator}"
@@ -337,6 +353,10 @@ cat >"${shim_codex}/codex" <<EOF
 #!/usr/bin/env bash
 if [[ "\${1:-}" == "--version" ]]; then
 	echo "codex shim"
+	exit 0
+fi
+if [[ "\${1:-}" == "login" && "\${2:-}" == "status" ]]; then
+	echo "logged in"
 	exit 0
 fi
 printf '%s\n' "\$*" >>"${codex_log}"
@@ -439,12 +459,17 @@ if [[ "\${1:-}" == "--version" ]]; then
 	exit 0
 fi
 printf '%s\n' "\$*" >>"${agy_log}"
+if printf '%s' "\$*" | grep -q 'reply OK'; then
+	echo OK
+	exit 0
+fi
 if printf '%s' "\${HARNESS_PROMPT}" | grep -q evaluator; then
 	verdict="\$(node "${evaluator}")"
 	node -e 'const verdict=process.argv[1]; console.log(JSON.stringify({status:"SUCCESS",response:verdict+"\\n",usage:{input_tokens:9,output_tokens:4,thinking_tokens:1,cache_read_tokens:0,total_tokens:13}}));' "\$verdict"
 	exit 0
 fi
-exec node "${generator}"
+node "${generator}"
+echo '{"status":"SUCCESS","response":"implemented"}'
 EOF
 chmod +x "${shim_agy}/agy"
 cat >"${auto_agy}/.harness.env" <<'EOF'
@@ -463,8 +488,11 @@ set -e
 if [[ "$auto_agy_status" -ne 0 ]]; then
 	fail "--auto agy exited ${auto_agy_status}"$'\n'"${auto_agy_out}"
 fi
-if ! grep -q -- "--mode auto" "$agy_log"; then
-	fail "--auto agy generator missing --mode auto"$'\n'"$(cat "$agy_log")"
+if grep -q -- "--mode auto" "$agy_log"; then
+	fail "--auto agy must not pass --mode auto"$'\n'"$(cat "$agy_log")"
+fi
+if ! grep -q -- "--settings" "$agy_log"; then
+	fail "--auto agy missing --settings"$'\n'"$(cat "$agy_log")"
 fi
 if ! grep -q -- "--mode plan" "$agy_log"; then
 	fail "--auto agy evaluator missing --mode plan"$'\n'"$(cat "$agy_log")"
@@ -489,6 +517,62 @@ if ! grep -q "agy" <<<"$doctor_agy_out"; then
 fi
 if ! grep -qi "authentication required" <<<"$doctor_agy_out"; then
 	fail "--doctor missing agy auth hint"$'\n'"${doctor_agy_out}"
+fi
+if ! grep -q "auth: unverified" <<<"$doctor_agy_out"; then
+	fail "--doctor missing agy auth: unverified"$'\n'"${doctor_agy_out}"
+fi
+
+# --- --auto fills cursor defaults ---
+auto_cursor="${temp_root}/auto-cursor"
+init_todo_repo "$auto_cursor"
+shim_cursor="${temp_root}/shims-cursor"
+mkdir -p "$shim_cursor"
+cursor_log="${temp_root}/cursor-args.log"
+cat >"${shim_cursor}/cursor-agent" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+	echo "cursor-agent shim"
+	exit 0
+fi
+if [[ "\${1:-}" == "status" ]]; then
+	echo "logged in"
+	exit 0
+fi
+printf '%s\n' "\$*" >>"${cursor_log}"
+if printf '%s' "\$*" | grep -q 'reply OK'; then
+	echo OK
+	exit 0
+fi
+if printf '%s' "\${HARNESS_PROMPT}" | grep -q evaluator; then
+	exec node "${evaluator}"
+fi
+exec node "${generator}"
+EOF
+chmod +x "${shim_cursor}/cursor-agent"
+cat >"${auto_cursor}/.harness.env" <<'EOF'
+HARNESS_AGENT=cursor
+HARNESS_CHECK_CMD=node verify.mjs
+MAX_LOOPS=6
+MAX_STUCK=2
+EOF
+set +e
+auto_cursor_out="$(
+	cd "$auto_cursor"
+	PATH="${shim_cursor}:$PATH" bash "$helper" todo --auto --agent cursor
+)"
+auto_cursor_status=$?
+set -e
+if [[ "$auto_cursor_status" -ne 0 ]]; then
+	fail "--auto cursor exited ${auto_cursor_status}"$'\n'"${auto_cursor_out}"
+fi
+if ! grep -q -- "--force" "$cursor_log"; then
+	fail "--auto cursor generator missing --force"$'\n'"$(cat "$cursor_log")"
+fi
+if grep -- "--force" "$cursor_log" | grep -q -- "--mode ask"; then
+	fail "--auto cursor evaluator must not use --force"$'\n'"$(cat "$cursor_log")"
+fi
+if ! grep -q -- "--mode ask" "$cursor_log"; then
+	fail "--auto cursor evaluator missing --mode ask"$'\n'"$(cat "$cursor_log")"
 fi
 
 echo "OK: all l-harness helper tests passed"

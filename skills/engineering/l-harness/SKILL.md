@@ -106,13 +106,14 @@ CLI:
 - Antigravity: `--agent agy`
 - Claude Code: `--agent claude`
 - Codex: `--agent codex`
-- Cursor: this harness has no supported Cursor headless CLI. Ask the
-  user which of `agy`, `claude`, or `codex` to use.
+- Cursor: `--agent cursor`
 
-Resolution order: `--agent`, then `HARNESS_AGENT`, then `CLAUDECODE=1`
-(official Claude Code marker). Codex and Antigravity parent-session
-markers are not used because official docs do not publish one. If none
-match, the helper exits 1 and asks for `--agent`.
+Resolution order: `--agent`, then `HARNESS_AGENT`, then exactly one
+fallback marker: `CLAUDECODE=1` (official; the Claude IDE extension also
+sets it), `CODEX_THREAD_ID`, or `ANTIGRAVITY_CONVERSATION_ID` (third-party;
+`ANTIGRAVITY_AGENT` is IDE-only). Cursor markers are not used. If more
+than one marker is set, the helper exits 1 and asks for `--agent`.
+`--auto` fills `AGENT_CMD` and `EVAL_CMD` only when they are empty.
 
 Then run exactly **one** foreground command and wait for it:
 
