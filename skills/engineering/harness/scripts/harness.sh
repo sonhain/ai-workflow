@@ -124,7 +124,9 @@ require_positive SETUP_TIMEOUT_SEC "${SETUP_TIMEOUT_SEC:-}"
 main_checkout_root() {
   local git_common
   git_common="$(git -C "$repo_root" rev-parse --git-common-dir)"
-  if [[ "$git_common" != /* && "$git_common" != [A-Za-z]:* ]]; then
+  # shellcheck source=path-normalize.sh
+  source "${script_dir}/path-normalize.sh"
+  if ! is_absolute_path "$git_common"; then
     git_common="${repo_root}/${git_common}"
   fi
   (cd "$(dirname "$git_common")" && pwd)

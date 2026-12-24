@@ -22,6 +22,7 @@ test-integrity:
 	bash scripts/test-check-test-integrity.sh
 
 test-harness:
+	node skills/engineering/harness/scripts/test-path-normalize.mjs
 	node skills/engineering/harness/scripts/test-verify-contract.mjs
 	node skills/engineering/harness/scripts/test-ralph-loop.mjs
 	node skills/engineering/harness/scripts/test-evaluate-feature.mjs

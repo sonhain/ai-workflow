@@ -33,10 +33,13 @@ require_slug() {
 	fi
 }
 
+# shellcheck source=path-normalize.sh
+source "$(cd "$(dirname "$0")" && pwd)/path-normalize.sh"
+
 main_root() {
 	local git_common
 	git_common="$(git rev-parse --git-common-dir)"
-	if [[ "$git_common" != /* ]]; then
+	if ! is_absolute_path "$git_common"; then
 		git_common="$(pwd)/$git_common"
 	fi
 	( cd "$(dirname "$git_common")" && pwd )

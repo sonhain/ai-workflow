@@ -137,6 +137,8 @@ HARNESS_RUNTIME = (
 	"scripts/run-in-worktree.sh",
 	"scripts/worktree-helper.sh",
 	"scripts/resolve-agent.sh",
+	"scripts/path-normalize.mjs",
+	"scripts/path-normalize.sh",
 	"scripts/install-into-project.sh",
 	"prompts/evaluator.md",
 	"prompts/evaluator-ui.md",

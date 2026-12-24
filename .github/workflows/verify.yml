@@ -50,6 +50,7 @@ jobs:
       - name: Harness tests under Git Bash
         shell: bash
         run: |
+          node skills/engineering/harness/scripts/test-path-normalize.mjs
           node skills/engineering/harness/scripts/test-verify-contract.mjs
           node skills/engineering/harness/scripts/test-ralph-loop.mjs
           node skills/engineering/harness/scripts/test-evaluate-feature.mjs
