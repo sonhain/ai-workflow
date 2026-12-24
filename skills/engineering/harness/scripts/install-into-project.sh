@@ -75,6 +75,8 @@ runtime_files=(
 	run-in-worktree.sh
 	worktree-helper.sh
 	resolve-agent.sh
+	path-normalize.mjs
+	path-normalize.sh
 )
 
 mkdir -p "$dest_dir"

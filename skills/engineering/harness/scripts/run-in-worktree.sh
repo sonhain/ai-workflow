@@ -26,6 +26,8 @@ fi
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 helper="${script_dir}/worktree-helper.sh"
+# shellcheck source=path-normalize.sh
+source "${script_dir}/path-normalize.sh"
 
 if [[ ! -f "$helper" ]]; then
   echo "ERROR: missing ${helper}"
@@ -48,7 +50,7 @@ fi
 main_root="$(
   cd "$repo_root"
   git_common="$(git rev-parse --git-common-dir)"
-  if [[ "$git_common" != /* ]]; then
+  if ! is_absolute_path "$git_common"; then
     git_common="$(pwd)/$git_common"
   fi
   cd "$(dirname "$git_common")" && pwd

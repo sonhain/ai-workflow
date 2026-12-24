@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   appendLog,
@@ -12,6 +12,7 @@ import {
   summarize,
 } from "./harness-log.mjs";
 import { loadPromptEnv, resolveSkillDir } from "./harness-prompt.mjs";
+import { samePath } from "./path-normalize.mjs";
 import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
 
 const TARGET_DIR = process.env.TARGET_DIR ?? process.cwd();
@@ -126,7 +127,7 @@ function assertTargetToplevel() {
   if (result.status !== 0) {
     fail("git rev-parse --show-toplevel failed");
   }
-  if (resolve(result.stdout.trim()) !== resolve(TARGET_DIR)) {
+  if (!samePath(result.stdout.trim(), TARGET_DIR)) {
     fail("TARGET_DIR must be the git toplevel of the harness worktree");
   }
 }

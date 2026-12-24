@@ -47,7 +47,7 @@ if [[ ! -d "$worktree_path" ]]; then
   exit 1
 fi
 
-if [[ "$(cat "$marker")" != "$worktree_path" ]]; then
+if ! bash -c "source '${script_dir}/path-normalize.sh'; same_path \"$(cat "$marker")\" '${worktree_path}'"; then
   echo "ERROR: TARGET_DIR was not the worktree path"
   echo "expected: ${worktree_path}"
   echo "got: $(cat "$marker")"

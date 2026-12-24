@@ -46,7 +46,8 @@ assert_installed_runtime() {
 	local name
 	for name in harness.sh ralph-loop.mjs evaluate-feature.mjs verify-contract.mjs \
 		run-with-timeout.mjs harness-log.mjs harness-prompt.mjs setup-worktree.mjs ui-check.mjs \
-		run-in-worktree.sh worktree-helper.sh resolve-agent.sh install-into-project.sh; do
+		run-in-worktree.sh worktree-helper.sh resolve-agent.sh \
+		path-normalize.mjs path-normalize.sh install-into-project.sh; do
 		if [[ ! -f "${skill_dir}/scripts/${name}" ]]; then
 			echo "ERROR: installed skill is missing scripts/${name}"
 			exit 1
