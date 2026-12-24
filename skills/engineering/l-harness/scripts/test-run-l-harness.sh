@@ -34,7 +34,7 @@ if [[ "${1:-}" == "status" ]]; then
 	echo "logged in"
 	exit 0
 fi
-echo "OK"
+echo "git version 2.45.0"
 exit 0
 EOF
 	chmod +x "${cli_shims}/${cli}"
@@ -459,8 +459,11 @@ if [[ "\${1:-}" == "--version" ]]; then
 	exit 0
 fi
 printf '%s\n' "\$*" >>"${agy_log}"
-if printf '%s' "\$*" | grep -q 'reply OK'; then
-	echo OK
+if printf '%s' "\$*" | grep -q 'Run git --version'; then
+	if [[ "\${DOCTOR_SMOKE_CASE:-}" == "empty" ]]; then echo '{"response":""}'; exit 3; fi
+	if [[ "\${DOCTOR_SMOKE_CASE:-}" == "denied" ]]; then echo '{"response":"git version 2.45.0","denied_actions":["RunCommand"]}'; exit 3; fi
+	if [[ "\${DOCTOR_SMOKE_CASE:-}" == "timeout" ]]; then echo '{"response":"git version 2.45.0","error":"print_timeout"}'; exit 3; fi
+	echo '{"response":"git version 2.45.0"}'
 	exit 0
 fi
 if printf '%s' "\${HARNESS_PROMPT}" | grep -q evaluator; then
@@ -521,6 +524,24 @@ fi
 if ! grep -q "auth: unverified" <<<"$doctor_agy_out"; then
 	fail "--doctor missing agy auth: unverified"$'\n'"${doctor_agy_out}"
 fi
+if ! grep -q -- '--print-timeout 60s' "$agy_log"; then
+	fail "--doctor did not use 60s default timeout"
+fi
+for smoke_case in timeout empty denied; do
+	set +e
+	smoke_out="$(cd "$auto_agy"; DOCTOR_SMOKE_CASE="$smoke_case" PATH="${shim_agy}:$PATH" bash "$helper" --doctor todo)"
+	smoke_status=$?
+	set -e
+	if [[ "$smoke_case" == "timeout" ]]; then
+		[[ "$smoke_status" -eq 0 && "$smoke_out" == *"WARN: headless smoke test returned git --version"* ]] || fail "timeout with response should WARN"$'\n'"$smoke_out"
+	else
+		[[ "$smoke_status" -ne 0 && "$smoke_out" == *"FAIL: "* ]] || fail "$smoke_case should FAIL"$'\n'"$smoke_out"
+	fi
+done
+echo 'HARNESS_DOCTOR_TIMEOUT_SEC=75' >>"${auto_agy}/.harness.env"
+doctor_agy_out="$(cd "$auto_agy"; PATH="${shim_agy}:$PATH" bash "$helper" --doctor todo)"
+[[ "$doctor_agy_out" == *"PASS: headless smoke test: git version 2.45.0"* ]] || fail "doctor did not validate git version"$'\n'"$doctor_agy_out"
+grep -q -- '--print-timeout 75s' "$agy_log" || fail "doctor ignored configured timeout"
 
 # --- --auto fills cursor defaults ---
 auto_cursor="${temp_root}/auto-cursor"

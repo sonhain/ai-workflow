@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED "
+ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED HARNESS_DOCTOR_TIMEOUT_SEC "
 REQUIRED_KEYS="AGENT_CMD EVAL_CMD"
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -259,6 +259,11 @@ run_doctor() {
 		HARNESS_SETUP_CMD=""
 		HARNESS_BASH=""
 	fi
+	local doctor_timeout="${HARNESS_DOCTOR_TIMEOUT_SEC:-60}"
+	if [[ ! "$doctor_timeout" =~ ^[1-9][0-9]*$ ]]; then
+		doctor_line FAIL "HARNESS_DOCTOR_TIMEOUT_SEC must be a positive integer"
+		return 1
+	fi
 
 	if harness_scripts="$(find_harness)" && [[ -f "${harness_scripts}/resolve-agent.sh" ]]; then
 		# shellcheck source=/dev/null
@@ -319,32 +324,41 @@ run_doctor() {
 			node "$(to_native_path "${harness_scripts}/write-agy-settings.mjs")" \
 				"$(to_native_path "${smoke_dir}/evaluator.json")" evaluator >/dev/null
 			smoke_settings="$(to_native_path "${smoke_dir}/evaluator.json")"
-			smoke_cmd="agy -p \"run: git --version and reply OK\" --sandbox --settings \"${smoke_settings}\" --output-format json --print-timeout 10s"
+			smoke_cmd="agy -p \"Run git --version and reply with its exact output.\" --sandbox --settings \"${smoke_settings}\" --output-format json --print-timeout ${doctor_timeout}s"
 		elif [[ "$cli" == "codex" ]]; then
-			smoke_cmd="codex exec --sandbox read-only --ask-for-approval never \"run: git --version and reply OK\""
+			smoke_cmd="codex exec --sandbox read-only --ask-for-approval never \"Run git --version and reply with its exact output.\""
 		elif [[ "$cli" == "cursor" ]]; then
-			smoke_cmd="${cli_bin} -p --trust \"run: git --version and reply OK\""
+			smoke_cmd="${cli_bin} -p --trust \"Run git --version and reply with its exact output.\""
 		else
-			smoke_cmd="claude -p \"run: git --version and reply OK\" --permission-mode plan"
+			smoke_cmd="claude -p \"Run git --version and reply with its exact output.\" --permission-mode plan"
 		fi
 		set +e
 		smoke_out="$(bash -lc "$smoke_cmd" 2>&1)"
 		smoke_status=$?
 		set -e
+		local smoke_response="$smoke_out"
+		if [[ "$cli" == "agy" ]]; then
+			smoke_response="$(printf '%s\n' "$smoke_out" | node -e 'let response=""; require("readline").createInterface({input:process.stdin}).on("line", line => { try { const value=JSON.parse(line); if (typeof value.response === "string") response=value.response; } catch {} }).on("close", () => process.stdout.write(response));')"
+		fi
 		if [[ -z "$(printf '%s' "$smoke_out" | tr -d '[:space:]')" ]]; then
 			doctor_line FAIL "agent produced no output"
 		elif grep -Eqi 'headless mode|print mode is disabled|Disable CLI headless' <<<"$smoke_out"; then
 			doctor_line FAIL "Cursor headless mode is disabled by a team admin (Disable CLI headless mode). Ask an admin to allow agent -p, or use an interactive session."
 			printf '%s\n' "$smoke_out"
-		elif grep -Eqi 'denied_actions|permission denied|auto-denied' <<<"$smoke_out"; then
+		elif grep -Eqi 'denied_actions|permission denied|auto-denied|RunCommand.*denied|denied.*RunCommand' <<<"$smoke_out"; then
 			doctor_line FAIL "headless smoke test hit a permission denial"
 			printf '%s\n' "$smoke_out"
 			doctor_line WARN "Allow the needed commands, then re-run --doctor. Docs: https://antigravity.google/docs/cli/headless/"
+		elif ! grep -Eq 'git version [0-9]+\.[0-9]+' <<<"$smoke_response"; then
+			doctor_line FAIL "headless smoke test did not return git --version output"
+			printf '%s\n' "$smoke_out"
+		elif [[ "$smoke_status" -eq 3 ]] || grep -Eqi 'print_timeout' <<<"$smoke_out"; then
+			doctor_line WARN "headless smoke test returned git --version but timed out while closing (exit ${smoke_status})"
 		elif [[ "$smoke_status" -ne 0 ]]; then
 			doctor_line FAIL "headless smoke test exited ${smoke_status}"
 			printf '%s\n' "$smoke_out"
 		else
-			doctor_line PASS "headless smoke test"
+			doctor_line PASS "headless smoke test: $(grep -Eo 'git version [0-9]+\.[0-9]+([.0-9]*)?' <<<"$smoke_response" | head -n 1)"
 		fi
 		rm -rf "$smoke_dir"
 	fi
@@ -439,6 +453,7 @@ load_harness_env() {
 	SETUP_TIMEOUT_SEC=""
 	HARNESS_BASH=""
 	HARNESS_STRIP_NESTED=""
+	HARNESS_DOCTOR_TIMEOUT_SEC=""
 
 	while IFS= read -r line || [[ -n "$line" ]]; do
 		lineno=$((lineno + 1))
@@ -457,7 +472,7 @@ load_harness_env() {
 		key="${BASH_REMATCH[1]}"
 		value="${BASH_REMATCH[2]}"
 		if [[ "$ALLOWED_KEYS" != *" ${key} "* ]]; then
-			echo "ERROR: disallowed key ${key} in .harness.env (allowed: AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED)"
+			echo "ERROR: disallowed key ${key} in .harness.env (allowed: AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED HARNESS_DOCTOR_TIMEOUT_SEC)"
 			exit 1
 		fi
 		if [[ "$value" == *'$('* || "$value" == *'`'* ]]; then

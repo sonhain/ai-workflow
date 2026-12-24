@@ -61,8 +61,8 @@ if [[ "${1:-}" == "status" ]]; then
   echo "logged in"
   exit 0
 fi
-if printf '%s' "$*" | grep -q 'reply OK'; then
-  echo OK
+if printf '%s' "$*" | grep -q 'Run git --version'; then
+  echo '{"response":"git version 2.45.0"}'
   exit 0
 fi
 echo "OK"
