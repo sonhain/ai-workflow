@@ -39,7 +39,20 @@ try {
   fail(`invalid JSON in ${filePath}`);
 }
 
-if (!Array.isArray(data) || data.length === 0) {
+if (!Array.isArray(data)) {
+  if (
+    data !== null &&
+    typeof data === "object" &&
+    Array.isArray(data.features)
+  ) {
+    fail(
+      "root must be a top-level array of features, not an object wrapper like {\"features\":[...]}. Use [{ \"id\": \"F1\", \"description\": \"...\", \"steps\": [\"...\"], \"passes\": false }]",
+    );
+  }
+  fail("root must be a non-empty array");
+}
+
+if (data.length === 0) {
   fail("root must be a non-empty array");
 }
 
@@ -74,6 +87,18 @@ for (let index = 0; index < data.length; index += 1) {
   for (let stepIndex = 0; stepIndex < item.steps.length; stepIndex += 1) {
     if (!isNonEmptyString(item.steps[stepIndex])) {
       fail(`${label} steps[${stepIndex}] must be a non-empty string`);
+    }
+  }
+
+  if (item.ui_steps !== undefined) {
+    if (!Array.isArray(item.ui_steps)) {
+      fail(`${label} ui_steps must be an array when present`);
+    }
+    for (let uiIndex = 0; uiIndex < item.ui_steps.length; uiIndex += 1) {
+      const uiStep = item.ui_steps[uiIndex];
+      if (!isPlainObject(uiStep) || !isNonEmptyString(uiStep.action)) {
+        fail(`${label} ui_steps[${uiIndex}] must be an object with a non-empty action`);
+      }
     }
   }
 

@@ -34,12 +34,26 @@ main_sha="$(git -C "$clone_dir" rev-parse main)"
 generator="${script_dir}/fixtures/fake-generator.mjs"
 evaluator="${script_dir}/fixtures/fake-evaluator.mjs"
 
+cli_shims="${temp_root}/cli-shims"
+mkdir -p "$cli_shims"
+cat >"${cli_shims}/claude" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "--version" ]]; then
+  echo "claude shim"
+  exit 0
+fi
+exit 1
+EOF
+chmod +x "${cli_shims}/claude"
+
 set +e
 output="$(
   cd "$clone_dir"
+  PATH="${cli_shims}:$PATH" \
   TASK=todo \
     AGENT_CMD="node ${generator}" \
     EVAL_CMD="node ${evaluator}" \
+    HARNESS_AGENT=claude \
     MAX_LOOPS=6 \
     bash "${script_dir}/harness.sh" todo
 )"

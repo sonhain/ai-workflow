@@ -28,6 +28,9 @@ features, each with `id`, `description`, `steps` (non-empty strings),
 and `"passes": false`. Start from
 [templates/features-template.json](../../../templates/features-template.json).
 `/harness` reads this file. Do not set `passes` to true in the plan.
+The file must be a top-level JSON array, not `{ "features": [...] }`.
+Before asking for approval, validate it with
+`node <harness-skill-dir>/scripts/verify-contract.mjs docs/specs/<task>.features.json`.
 
 Example:
 

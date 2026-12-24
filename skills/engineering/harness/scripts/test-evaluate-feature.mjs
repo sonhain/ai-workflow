@@ -141,6 +141,20 @@ try {
     assert.equal(readFeatures(dir)[0].passes, false);
   }
 
+  {
+    const dir = createRepo("agy-envelope");
+    const evaluatorPath = writeEvaluator(
+      "agy-eval.mjs",
+      `const verdict = JSON.stringify({ verdict: "PASS", reason: "from agy response" });
+console.log(JSON.stringify({ status: "SUCCESS", response: verdict + "\\n", usage: { input_tokens: 3, output_tokens: 2 } }));
+`,
+    );
+    const result = runEvaluate(dir, "F1", evaluatorPath);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.ok(result.stdout.includes("PASS: F1 - from agy response"), result.stdout);
+    assert.equal(readFeatures(dir)[0].passes, true);
+  }
+
   console.log("OK: all evaluator tests passed");
 } finally {
   rmSync(tempRoot, { recursive: true, force: true });

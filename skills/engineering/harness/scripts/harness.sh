@@ -6,6 +6,7 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
+skill_dir="$(cd "${script_dir}/.." && pwd)"
 
 if [[ -n "${TARGET_DIR:-}" ]]; then
   if ! repo_root="$(cd "$TARGET_DIR" && git rev-parse --show-toplevel 2>/dev/null)"; then
@@ -21,7 +22,45 @@ fi
 
 cd "$repo_root"
 
-task="${1:-${TASK:-}}"
+# shellcheck source=resolve-agent.sh
+source "${script_dir}/resolve-agent.sh"
+
+flag_agent=""
+allow_mixed=0
+task=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --agent)
+      [[ $# -ge 2 ]] || { echo "ERROR: --agent requires agy, claude, or codex"; exit 1; }
+      flag_agent="$2"
+      shift 2
+      ;;
+    --allow-mixed-agents)
+      allow_mixed=1
+      shift
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      echo "ERROR: unknown option: $1"
+      exit 1
+      ;;
+    *)
+      if [[ -n "$task" ]]; then
+        echo "ERROR: TASK is required (pass as argument or env)"
+        exit 1
+      fi
+      task="$1"
+      shift
+      ;;
+  esac
+done
+
+if [[ -z "$task" ]]; then
+  task="${TASK:-}"
+fi
 if [[ -z "$task" ]]; then
   echo "ERROR: TASK is required (pass as argument or env)"
   exit 1
@@ -64,6 +103,92 @@ if [[ -z "${EVAL_CMD:-}" ]]; then
   echo "ERROR: EVAL_CMD is required"
   exit 1
 fi
+
+require_positive() {
+  local name="$1"
+  local value="$2"
+  if [[ -n "$value" && ! "$value" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: ${name} must be a positive integer"
+    exit 1
+  fi
+}
+
+require_positive MAX_LOOPS "${MAX_LOOPS:-}"
+require_positive MAX_STUCK "${MAX_STUCK:-}"
+require_positive ROUND_TIMEOUT_SEC "${ROUND_TIMEOUT_SEC:-}"
+require_positive EVAL_TIMEOUT_SEC "${EVAL_TIMEOUT_SEC:-}"
+require_positive MAX_TOTAL_MIN "${MAX_TOTAL_MIN:-}"
+require_positive MAX_TOTAL_SEC "${MAX_TOTAL_SEC:-}"
+require_positive SETUP_TIMEOUT_SEC "${SETUP_TIMEOUT_SEC:-}"
+
+main_checkout_root() {
+  local git_common
+  git_common="$(git -C "$repo_root" rev-parse --git-common-dir)"
+  if [[ "$git_common" != /* && "$git_common" != [A-Za-z]:* ]]; then
+    git_common="${repo_root}/${git_common}"
+  fi
+  (cd "$(dirname "$git_common")" && pwd)
+}
+
+resolve_skill_dir() {
+  local main_root candidate
+  main_root="$(main_checkout_root)"
+  if [[ -n "${HARNESS_SKILL_DIR:-}" && -f "${HARNESS_SKILL_DIR}/prompts/generator.md" ]]; then
+    (cd "$HARNESS_SKILL_DIR" && pwd)
+    return 0
+  fi
+  if [[ -f "${skill_dir}/prompts/generator.md" ]]; then
+    printf '%s\n' "$skill_dir"
+    return 0
+  fi
+  for candidate in \
+    "${main_root}/.agents/skills/harness" \
+    "${main_root}/.cursor/skills/harness" \
+    "${main_root}/.claude/skills/harness" \
+    "${main_root}/skills/engineering/harness"; do
+    if [[ -f "${candidate}/prompts/generator.md" ]]; then
+      (cd "$candidate" && pwd)
+      return 0
+    fi
+  done
+  return 1
+}
+
+if ! resolved_skill="$(resolve_skill_dir)"; then
+  echo "ERROR: cannot resolve harness skill directory with prompts/generator.md"
+  exit 1
+fi
+export HARNESS_SKILL_DIR="$resolved_skill"
+
+if [[ "${AGENT_CMD}" == *"--full-auto"* ]]; then
+  echo "WARNING: AGENT_CMD contains --full-auto, which Codex no longer supports"
+fi
+if [[ "${EVAL_CMD}" == *"--full-auto"* ]]; then
+  echo "WARNING: EVAL_CMD contains --full-auto, which Codex no longer supports"
+fi
+
+if [[ -z "$flag_agent" && -n "${HARNESS_AGENT_SOURCE:-}" && -n "${HARNESS_AGENT:-}" ]]; then
+  RESOLVED_AGENT="$HARNESS_AGENT"
+  AGENT_SOURCE="$HARNESS_AGENT_SOURCE"
+  case "$RESOLVED_AGENT" in
+    agy|claude|codex) ;;
+    *)
+      echo "ERROR: agent must be agy, claude, or codex"
+      exit 1
+      ;;
+  esac
+elif ! resolve_harness_agent "$flag_agent"; then
+  exit 1
+fi
+print_resolved_agent
+if ! check_agent_mismatch "$allow_mixed"; then
+  exit 1
+fi
+if ! check_agent_cli_ready "$RESOLVED_AGENT"; then
+  exit 1
+fi
+export HARNESS_AGENT="$RESOLVED_AGENT"
+export HARNESS_AGENT_SOURCE="$AGENT_SOURCE"
 
 if ! node "${script_dir}/verify-contract.mjs" "$features"; then
   echo "ERROR: features contract is invalid"

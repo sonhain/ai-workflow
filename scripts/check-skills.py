@@ -129,10 +129,17 @@ HARNESS_RUNTIME = (
 	"scripts/ralph-loop.mjs",
 	"scripts/evaluate-feature.mjs",
 	"scripts/verify-contract.mjs",
+	"scripts/run-with-timeout.mjs",
+	"scripts/harness-log.mjs",
+	"scripts/harness-prompt.mjs",
+	"scripts/setup-worktree.mjs",
+	"scripts/ui-check.mjs",
 	"scripts/run-in-worktree.sh",
 	"scripts/worktree-helper.sh",
+	"scripts/resolve-agent.sh",
 	"scripts/install-into-project.sh",
 	"prompts/evaluator.md",
+	"prompts/evaluator-ui.md",
 	"prompts/generator.md",
 )
 

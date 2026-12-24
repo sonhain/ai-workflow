@@ -67,8 +67,14 @@ runtime_files=(
 	ralph-loop.mjs
 	evaluate-feature.mjs
 	verify-contract.mjs
+	run-with-timeout.mjs
+	harness-log.mjs
+	harness-prompt.mjs
+	setup-worktree.mjs
+	ui-check.mjs
 	run-in-worktree.sh
 	worktree-helper.sh
+	resolve-agent.sh
 )
 
 mkdir -p "$dest_dir"

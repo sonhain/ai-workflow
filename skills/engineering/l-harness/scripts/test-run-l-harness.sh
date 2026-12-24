@@ -13,6 +13,21 @@ helper="${script_dir}/run-l-harness.sh"
 template="${skill_dir}/templates/harness.env.example"
 
 temp_root="$(mktemp -d "${TMPDIR:-/tmp}/test-l-harness.XXXXXX")"
+cli_shims="${temp_root}/cli-shims"
+mkdir -p "$cli_shims"
+for cli in claude codex agy; do
+	cat >"${cli_shims}/${cli}" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "--version" ]]; then
+	echo "shim 0.0.0"
+	exit 0
+fi
+echo "unexpected CLI invocation: $*" >&2
+exit 1
+EOF
+	chmod +x "${cli_shims}/${cli}"
+done
+PATH="${cli_shims}:$PATH"
 cleanup() {
 	local repo
 	for repo in "${temp_root}"/*; do
@@ -52,6 +67,7 @@ write_env() {
 AGENT_CMD=node ${generator}
 EVAL_CMD=node ${evaluator}
 HARNESS_CHECK_CMD=node verify.mjs
+HARNESS_AGENT=claude
 MAX_LOOPS=6
 MAX_STUCK=2
 EOF
@@ -204,7 +220,7 @@ fi
 set +e
 nomake_out="$(
 	cd "$nomake"
-	PATH="$bin" bash "$helper" todo
+	PATH="${cli_shims}:$bin" bash "$helper" todo
 )"
 nomake_status=$?
 set -e
@@ -241,6 +257,238 @@ install_status=$?
 set -e
 if [[ "$install_status" -ne 0 ]]; then
 	fail "installed helper exited ${install_status}"$'\n'"${install_out}"
+fi
+
+# --- new allowlisted keys ---
+allow="${temp_root}/allow"
+init_todo_repo "$allow"
+write_env "$allow" "$generator" "$evaluator"
+cat >>"${allow}/.harness.env" <<'EOF'
+ROUND_TIMEOUT_SEC=900
+EVAL_TIMEOUT_SEC=600
+MAX_TOTAL_MIN=30
+HARNESS_SETUP_CMD=true
+SETUP_TIMEOUT_SEC=60
+HARNESS_UI=0
+HARNESS_AGENT=claude
+HARNESS_AUTO=0
+EOF
+set +e
+allow_out="$(
+	cd "$allow"
+	bash "$helper" todo
+)"
+allow_status=$?
+set -e
+if [[ "$allow_status" -ne 0 ]]; then
+	fail "allowlisted keys exited ${allow_status}"$'\n'"${allow_out}"
+fi
+
+# --- --auto fills claude defaults ---
+auto_claude="${temp_root}/auto-claude"
+init_todo_repo "$auto_claude"
+shim_dir="${temp_root}/shims-claude"
+mkdir -p "$shim_dir"
+shim_log="${temp_root}/claude-args.log"
+cat >"${shim_dir}/claude" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+	echo "claude shim"
+	exit 0
+fi
+printf '%s\n' "\$*" >>"${shim_log}"
+if printf '%s' "\${HARNESS_PROMPT}" | grep -q evaluator; then
+	exec node "${evaluator}"
+fi
+exec node "${generator}"
+EOF
+chmod +x "${shim_dir}/claude"
+cat >"${auto_claude}/.harness.env" <<'EOF'
+HARNESS_AUTO=1
+HARNESS_AGENT=claude
+HARNESS_CHECK_CMD=node verify.mjs
+MAX_LOOPS=6
+MAX_STUCK=2
+EOF
+set +e
+auto_claude_out="$(
+	cd "$auto_claude"
+	PATH="${shim_dir}:$PATH" bash "$helper" todo --auto
+)"
+auto_claude_status=$?
+set -e
+if [[ "$auto_claude_status" -ne 0 ]]; then
+	fail "--auto claude exited ${auto_claude_status}"$'\n'"${auto_claude_out}"
+fi
+if ! grep -q -- "--permission-mode auto" "$shim_log"; then
+	fail "--auto claude generator missing --permission-mode auto"$'\n'"$(cat "$shim_log")"
+fi
+if ! grep -q -- "--permission-mode plan" "$shim_log"; then
+	fail "--auto claude evaluator missing --permission-mode plan"$'\n'"$(cat "$shim_log")"
+fi
+
+# --- --auto fills codex defaults ---
+auto_codex="${temp_root}/auto-codex"
+init_todo_repo "$auto_codex"
+shim_codex="${temp_root}/shims-codex"
+mkdir -p "$shim_codex"
+codex_log="${temp_root}/codex-args.log"
+cat >"${shim_codex}/codex" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+	echo "codex shim"
+	exit 0
+fi
+printf '%s\n' "\$*" >>"${codex_log}"
+if printf '%s' "\${HARNESS_PROMPT}" | grep -q evaluator; then
+	exec node "${evaluator}"
+fi
+exec node "${generator}"
+EOF
+chmod +x "${shim_codex}/codex"
+cat >"${auto_codex}/.harness.env" <<'EOF'
+HARNESS_AGENT=codex
+HARNESS_CHECK_CMD=node verify.mjs
+MAX_LOOPS=6
+MAX_STUCK=2
+EOF
+set +e
+auto_codex_out="$(
+	cd "$auto_codex"
+	PATH="${shim_codex}:$PATH" bash "$helper" todo --auto
+)"
+auto_codex_status=$?
+set -e
+if [[ "$auto_codex_status" -ne 0 ]]; then
+	fail "--auto codex exited ${auto_codex_status}"$'\n'"${auto_codex_out}"
+fi
+if ! grep -q -- "--sandbox workspace-write" "$codex_log"; then
+	fail "--auto codex generator missing workspace-write"$'\n'"$(cat "$codex_log")"
+fi
+if ! grep -q -- "--sandbox read-only" "$codex_log"; then
+	fail "--auto codex evaluator missing read-only"$'\n'"$(cat "$codex_log")"
+fi
+
+# --- warning for bypass flags ---
+warn_repo="${temp_root}/warn"
+init_todo_repo "$warn_repo"
+write_env "$warn_repo" "$generator" "$evaluator"
+printf 'AGENT_CMD=node %s --yolo\n' "$generator" >"${warn_repo}/.harness.env"
+printf 'EVAL_CMD=node %s\n' "$evaluator" >>"${warn_repo}/.harness.env"
+printf 'HARNESS_AGENT=claude\n' >>"${warn_repo}/.harness.env"
+set +e
+warn_out="$(
+	cd "$warn_repo"
+	bash "$helper" todo 2>&1
+)"
+warn_status=$?
+set -e
+if [[ "$warn_status" -ne 0 ]]; then
+	fail "warning run exited ${warn_status}"$'\n'"${warn_out}"
+fi
+if ! grep -q "WARNING:" <<<"$warn_out"; then
+	fail "expected WARNING for --yolo"$'\n'"${warn_out}"
+fi
+
+# --- --status ---
+set +e
+status_out="$(
+	cd "$happy"
+	bash "$helper" --status todo
+)"
+status_code=$?
+set -e
+if [[ "$status_code" -ne 0 ]]; then
+	fail "--status exited ${status_code}"$'\n'"${status_out}"
+fi
+if ! grep -q "worktree:" <<<"$status_out"; then
+	fail "--status missing worktree"$'\n'"${status_out}"
+fi
+if ! grep -q "last log:" <<<"$status_out"; then
+	fail "--status missing last log"$'\n'"${status_out}"
+fi
+
+# --- --doctor ---
+set +e
+doctor_out="$(
+	cd "$happy"
+	bash "$helper" --doctor todo
+)"
+doctor_status=$?
+set -e
+if [[ "$doctor_status" -ne 0 ]]; then
+	fail "--doctor exited ${doctor_status}"$'\n'"${doctor_out}"
+fi
+if ! grep -q "PASS: bash:" <<<"$doctor_out"; then
+	fail "--doctor missing bash PASS"$'\n'"${doctor_out}"
+fi
+if ! grep -q "DOCTOR: PASS" <<<"$doctor_out"; then
+	fail "--doctor did not print DOCTOR: PASS"$'\n'"${doctor_out}"
+fi
+
+# --- --auto fills agy defaults ---
+auto_agy="${temp_root}/auto-agy"
+init_todo_repo "$auto_agy"
+shim_agy="${temp_root}/shims-agy"
+mkdir -p "$shim_agy"
+agy_log="${temp_root}/agy-args.log"
+cat >"${shim_agy}/agy" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+	echo "agy 0.0.0-test"
+	exit 0
+fi
+printf '%s\n' "\$*" >>"${agy_log}"
+if printf '%s' "\${HARNESS_PROMPT}" | grep -q evaluator; then
+	verdict="\$(node "${evaluator}")"
+	node -e 'const verdict=process.argv[1]; console.log(JSON.stringify({status:"SUCCESS",response:verdict+"\\n",usage:{input_tokens:9,output_tokens:4,thinking_tokens:1,cache_read_tokens:0,total_tokens:13}}));' "\$verdict"
+	exit 0
+fi
+exec node "${generator}"
+EOF
+chmod +x "${shim_agy}/agy"
+cat >"${auto_agy}/.harness.env" <<'EOF'
+HARNESS_AGENT=agy
+HARNESS_CHECK_CMD=node verify.mjs
+MAX_LOOPS=6
+MAX_STUCK=2
+EOF
+set +e
+auto_agy_out="$(
+	cd "$auto_agy"
+	PATH="${shim_agy}:$PATH" bash "$helper" todo --auto
+)"
+auto_agy_status=$?
+set -e
+if [[ "$auto_agy_status" -ne 0 ]]; then
+	fail "--auto agy exited ${auto_agy_status}"$'\n'"${auto_agy_out}"
+fi
+if ! grep -q -- "--mode auto" "$agy_log"; then
+	fail "--auto agy generator missing --mode auto"$'\n'"$(cat "$agy_log")"
+fi
+if ! grep -q -- "--mode plan" "$agy_log"; then
+	fail "--auto agy evaluator missing --mode plan"$'\n'"$(cat "$agy_log")"
+fi
+if ! grep -q -- "--output-format json" "$agy_log"; then
+	fail "--auto agy missing --output-format json"$'\n'"$(cat "$agy_log")"
+fi
+
+# --- --doctor mentions agy auth when HARNESS_AGENT=agy ---
+set +e
+doctor_agy_out="$(
+	cd "$auto_agy"
+	PATH="${shim_agy}:$PATH" bash "$helper" --doctor todo
+)"
+doctor_agy_status=$?
+set -e
+if [[ "$doctor_agy_status" -ne 0 ]]; then
+	fail "--doctor agy exited ${doctor_agy_status}"$'\n'"${doctor_agy_out}"
+fi
+if ! grep -q "agy" <<<"$doctor_agy_out"; then
+	fail "--doctor did not mention agy"$'\n'"${doctor_agy_out}"
+fi
+if ! grep -qi "authentication required" <<<"$doctor_agy_out"; then
+	fail "--doctor missing agy auth hint"$'\n'"${doctor_agy_out}"
 fi
 
 echo "OK: all l-harness helper tests passed"

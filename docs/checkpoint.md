@@ -6,30 +6,26 @@
 
 ## Branch
 
-- `cursor/l-harness-skill-c769`
+- `cursor/harness-timeouts-ui-auto-820b`
 
 ## What Changed
 
-- Added user-invoked `/l-harness`: size L grill/plan, harness loop, two
-  human gates.
-- Helper `run-l-harness.sh` loads `.harness.env`, retries exit 2/3 once,
-  and prints a summary.
-- Plugin manifests bumped to 1.5.3.
+- Harness timeouts, jsonl log, UI evaluator, `--auto` / `--status` /
+  `--doctor`, bash spawn, worktree setup, `agy` support, and host-agent
+  resolution (`--agent`).
 
 ## Obligation Table State
 
-- Active: O-1 through O-14
-- Added / Revised / Retired in this unit: O-9 revised, O-14 added
-- Retained functionality: 14/14
-- Conformance: 14/14
+- Active: O-1 through O-15
+- Added / Revised / Retired in this unit: O-14 revised, O-15 added
+- Retained functionality: 15/15
+- Conformance: 15/15
 
 ## Verification Stages
 
 - Static / lint: `python3 scripts/check-skills.py` (43 skills)
-- Build: not applicable
 - Unit / integration tests: `make verify` green
-- Runtime: l-harness helper against the todo fixture, including install
-  and PATH without `make`
+- Runtime: harness demo, l-harness helper, and agent resolution tests
 
 ## Failing Checks
 
