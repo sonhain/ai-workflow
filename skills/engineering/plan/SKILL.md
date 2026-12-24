@@ -21,6 +21,30 @@ Use Plan Mode. Do not write code.
 
 Use [plan-template.md](./plan-template.md) as the starting shape.
 
+## Size L
+
+Also write `docs/specs/<task>.features.json`: a non-empty array of
+features, each with `id`, `description`, `steps` (non-empty strings),
+and `"passes": false`. Start from
+[templates/features-template.json](../../../templates/features-template.json).
+`/harness` reads this file. Do not set `passes` to true in the plan.
+
+Example:
+
+```json
+[
+  {
+    "id": "F1",
+    "description": "Add a todo",
+    "steps": [
+      "Run the add command and confirm it exits 0",
+      "List todos and confirm the new title appears"
+    ],
+    "passes": false
+  }
+]
+```
+
 ## Gate
 
 The human reviews and approves the plan. This is the cheapest point to

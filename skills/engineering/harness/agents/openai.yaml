@@ -1,0 +1,5 @@
+interface:
+  display_name: "Harness"
+  short_description: "Autonomous long-horizon loop with independent evaluator"
+policy:
+  allow_implicit_invocation: false

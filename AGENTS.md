@@ -21,10 +21,11 @@ Shortcuts: `/s` (Steps 3-4-7), `/m` (gated 1-7), `/l` (gated 1-7 + phases).
 | --- | --- |
 | S | `3 -> 4 -> 7` |
 | M | `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7` |
-| L | Same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding` |
+| L | Same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding`. Multi-feature autonomous loop: `/harness`. |
 
 File conventions: `docs/specs/<task>.md`, `docs/specs/<task>.plan.md`,
-`docs/specs/<task>.state.md`. Obligations: `docs/obligations.md`.
+`docs/specs/<task>.state.md`, and for `/harness`
+`docs/specs/<task>.features.json`. Obligations: `docs/obligations.md`.
 
 Imported `mattpocock/skills` remain composable building blocks.
 
@@ -47,8 +48,8 @@ scripts/swarm-worktree.sh cleanup <task> --delete-branches
 
 Run `make verify` before claiming done. It validates every `SKILL.md`, the
 plugin and marketplace manifests (Cursor, Claude, Antigravity),
-smoke-tests the Bash installer, runs the swarm worktree tests, and runs
-the test-integrity checker plus its suite.
+smoke-tests the Bash installer, runs the swarm worktree tests, runs
+the test-integrity checker plus its suite, and runs the harness tests.
 
 Recommended extra check: `scripts/check-test-integrity.sh`.
 
