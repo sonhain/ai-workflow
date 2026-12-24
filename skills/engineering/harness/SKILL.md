@@ -124,19 +124,26 @@ The generator must follow `/implement`: failing test first, production
 code only, small commits, and the test-integrity rule. It must not edit
 `passes`.
 
-The evaluator is read-only. It runs `make verify` (or the project test
-command), `scripts/check-test-integrity.sh` only when that file exists
-in the project, and the feature steps, then prints one final JSON line
+The evaluator is read-only. It picks a project check command in this
+order: `HARNESS_CHECK_CMD` if set, else `node verify.mjs` when that file
+exists, else `make verify` only when `make` is on `PATH` and a Makefile
+`verify` target exists, else `npm test` when `package.json` has a `test`
+script, else skip with a note. It also runs
+`scripts/check-test-integrity.sh` only when that file exists in the
+project, then the feature steps, then prints one final JSON line
 `{"verdict":"PASS|FAIL","reason":"..."}` and exits 0. Teams that want
 the integrity checker in every clone can vendor
 `scripts/check-test-integrity.sh` into the project; skip the check when
-the file is absent.
+the file is absent. Set `HARNESS_CHECK_CMD` when the project uses a
+command other than those defaults. The harness scripts themselves do
+not call `make`.
 
 Optional: `MAX_LOOPS` (default 5), `MAX_STUCK` (default 2). Both must be
 positive integers.
 
 No-LLM demo against the todo fixture (from this repository, or from an
-installed skill that still contains `scripts/fixtures/`):
+installed skill that still contains `scripts/fixtures/`). The fixture
+checks itself with `node verify.mjs` and does not require `make`:
 
 ```bash
 bash <skill-dir>/scripts/test-harness.sh

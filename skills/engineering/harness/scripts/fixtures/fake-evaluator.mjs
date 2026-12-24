@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 const featureId = process.env.FEATURE_ID;
 const todoFile = join(mkdtempSync(join(tmpdir(), "todo-eval-")), "todos.json");
@@ -19,19 +19,93 @@ function runTodo(args) {
   });
 }
 
-function runReadOnlyChecks() {
-  if (existsSync("Makefile")) {
-    const verify = spawnSync("make", ["verify"], { encoding: "utf8" });
-    if (verify.status !== 0) {
-      verdict("FAIL", `make verify exited ${verify.status}`);
+function commandOnPath(name) {
+  const pathValue = process.env.PATH ?? "";
+  const extensions = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
+  for (const dir of pathValue.split(delimiter)) {
+    if (!dir) {
+      continue;
+    }
+    for (const ext of extensions) {
+      if (existsSync(join(dir, `${name}${ext}`))) {
+        return true;
+      }
     }
   }
+  return false;
+}
+
+function makefileHasVerify() {
+  const makefile = existsSync("Makefile")
+    ? "Makefile"
+    : existsSync("makefile")
+      ? "makefile"
+      : null;
+  if (!makefile) {
+    return false;
+  }
+  const text = readFileSync(makefile, "utf8");
+  return /^verify\s*:/m.test(text);
+}
+
+function packageHasTestScript() {
+  if (!existsSync("package.json")) {
+    return false;
+  }
+  try {
+    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+    return typeof pkg?.scripts?.test === "string" && pkg.scripts.test.trim() !== "";
+  } catch {
+    return false;
+  }
+}
+
+function describeSpawnFailure(result, commandName) {
+  if (result.error?.code === "ENOENT" || result.status === null) {
+    return `command not found: ${commandName}`;
+  }
+  return `${commandName} exited ${result.status}`;
+}
+
+function runCheck(command, args, commandName) {
+  const result = spawnSync(command, args, { encoding: "utf8" });
+  if (result.status !== 0) {
+    verdict("FAIL", describeSpawnFailure(result, commandName));
+  }
+}
+
+function runShellCheck(commandLine, commandName) {
+  const result = spawnSync(commandLine, {
+    encoding: "utf8",
+    shell: true,
+  });
+  if (result.status !== 0) {
+    verdict("FAIL", describeSpawnFailure(result, commandName));
+  }
+}
+
+function runReadOnlyChecks() {
+  const override = process.env.HARNESS_CHECK_CMD?.trim();
+  if (override) {
+    runShellCheck(override, override);
+  } else if (existsSync("verify.mjs")) {
+    runCheck(process.execPath, ["verify.mjs"], "node verify.mjs");
+  } else if (commandOnPath("make") && makefileHasVerify()) {
+    runCheck("make", ["verify"], "make");
+  } else if (packageHasTestScript()) {
+    runCheck("npm", ["test"], "npm");
+  } else {
+    console.error(
+      "note: no project check command found (set HARNESS_CHECK_CMD, or add verify.mjs / make verify / npm test); skipping",
+    );
+  }
+
   if (existsSync("scripts/check-test-integrity.sh")) {
     const integrity = spawnSync("bash", ["scripts/check-test-integrity.sh"], {
       encoding: "utf8",
     });
     if (integrity.status !== 0) {
-      verdict("FAIL", `check-test-integrity.sh exited ${integrity.status}`);
+      verdict("FAIL", describeSpawnFailure(integrity, "bash"));
     }
   }
 }
