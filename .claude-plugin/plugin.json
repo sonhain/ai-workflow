@@ -1,6 +1,6 @@
 {
   "name": "ai-workflow",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Canonical 0-7 hybrid AI coding workflow plus composable engineering and productivity skills.",
   "author": {
     "name": "Son Nguyen Hai",
@@ -35,6 +35,7 @@
     "./skills/engineering/improve-codebase-architecture",
     "./skills/engineering/independent-review",
     "./skills/engineering/l",
+    "./skills/engineering/l-harness",
     "./skills/engineering/long-horizon-coding",
     "./skills/engineering/m",
     "./skills/engineering/plan",

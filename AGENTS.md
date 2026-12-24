@@ -12,7 +12,8 @@ This rule is unconditional. It is not gated on `docs/obligations.md`. The agent 
 
 ## Canonical workflow (Steps 0-7)
 
-Shortcuts: `/s` (Steps 3-4-7), `/m` (gated 1-7), `/l` (gated 1-7 + phases).
+Shortcuts: `/s` (Steps 3-4-7), `/m` (gated 1-7), `/l` (gated 1-7 + phases),
+`/l-harness` (size L plus the harness loop, two human gates).
 
 `/size-task` -> `/grill-to-doc` -> `/plan` -> `/implement` -> `/verify` ->
 `/independent-review` -> `/human-approval` -> `/compound`.
@@ -21,7 +22,7 @@ Shortcuts: `/s` (Steps 3-4-7), `/m` (gated 1-7), `/l` (gated 1-7 + phases).
 | --- | --- |
 | S | `3 -> 4 -> 7` |
 | M | `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7` |
-| L | Same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding`. Multi-feature autonomous loop: `/harness`. |
+| L | Same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding`. Multi-feature autonomous loop: `/harness`. Combined size L + harness: `/l-harness`. |
 
 File conventions: `docs/specs/<task>.md`, `docs/specs/<task>.plan.md`,
 `docs/specs/<task>.state.md`, and for `/harness`
@@ -50,7 +51,8 @@ Run `make verify` before claiming done. It validates every `SKILL.md`, the
 plugin and marketplace manifests (Cursor, Claude, Antigravity),
 smoke-tests the Bash installer, runs the swarm worktree tests, runs
 the test-integrity checker plus its suite, runs the harness tests, and
-checks that `/harness` still works after a project skill install.
+checks that `/harness` still works after a project skill install, and
+runs the `/l-harness` helper tests.
 
 Recommended extra check: `scripts/check-test-integrity.sh`.
 

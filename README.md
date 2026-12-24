@@ -14,10 +14,12 @@ Type one letter. The shortcut runs the right Steps 0-7 path:
 | **`/s`** | Small bug fix, minor UI tweak, under 30 minutes | Step 3 → 4 → 7 |
 | **`/m`** | Normal feature, 1-3 hours | Steps 1 → 7, pause at each gate |
 | **`/l`** | Multi-hour/multi-day, or auth, money, data, multiple modules | Same as `/m`, plus phases, `docs/specs/<task>.state.md`, and obligations |
+| **`/l-harness`** | Size L multi-feature work that should run the harness loop | Size L grill/plan, harness loop, then `/verify` and review. Two human gates: approve `features.json`, then merge by hand |
 
 Resume a size M or L task by running `/m <task>` or `/l <task>` in a fresh
 chat. `/size-task` still classifies the work and points at `/s`, `/m`, or
-`/l`.
+`/l`. Use `/l-harness` when size L work should continue into the autonomous
+harness loop.
 
 This repo unifies:
 
@@ -391,7 +393,10 @@ You can also copy `skills/engineering/<name>/` or
 skill folder, not only `SKILL.md`. The `/harness` skill ships its runtime
 in `skills/engineering/harness/scripts/`; after install, run
 `bash <skill-dir>/scripts/harness.sh "$TASK"` or vendor the scripts with
-`bash <skill-dir>/scripts/install-into-project.sh`.
+`bash <skill-dir>/scripts/install-into-project.sh`. `/l-harness` installs
+beside it; Antigravity project copies land in `.agents/skills/l-harness`.
+On Windows, run `bash <l-harness-skill-dir>/scripts/run-l-harness.sh "$TASK"`
+in Git Bash.
 
 ### Using skills in Cursor
 
@@ -466,6 +471,7 @@ reached by the agent when the task fits.
 - **[s](skills/engineering/s/SKILL.md)**: Size S shortcut. Implement, verify, optional compound.
 - **[m](skills/engineering/m/SKILL.md)**: Size M shortcut. Gated Steps 1-7, with resume.
 - **[l](skills/engineering/l/SKILL.md)**: Size L shortcut. Gated Steps 1-7 plus phases and obligations.
+- **[l-harness](skills/engineering/l-harness/SKILL.md)**: Size L plus the harness loop, with two mandatory human gates.
 
 ### Canonical Steps 0-7
 
@@ -567,7 +573,8 @@ This checks every `SKILL.md` for valid YAML frontmatter (`name`,
 plugin and marketplace manifests, smoke-tests the Bash installer, runs
 the swarm worktree helper tests, runs the test-integrity checker
 plus `scripts/test-check-test-integrity.sh`, runs the harness tests,
-and checks that `/harness` still works after a project skill install.
+and checks that `/harness` still works after a project skill install,
+and runs the `/l-harness` helper tests.
 
 Adopting projects should keep a single verify command of their own
 (`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, or the Go

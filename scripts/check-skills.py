@@ -136,6 +136,13 @@ HARNESS_RUNTIME = (
 	"prompts/generator.md",
 )
 
+L_HARNESS_RUNTIME = (
+	"scripts/run-l-harness.sh",
+	"scripts/test-run-l-harness.sh",
+	"templates/harness.env.example",
+	"agents/openai.yaml",
+)
+
 
 def skill_files() -> list[Path]:
 	return sorted(SKILLS.rglob("SKILL.md"))
@@ -464,6 +471,11 @@ def main() -> int:
 
 		if path.parent.name == "harness":
 			for required in HARNESS_RUNTIME:
+				if not (path.parent / required).is_file():
+					failures.append(f"{rel}: missing runtime file `{required}`")
+
+		if path.parent.name == "l-harness":
+			for required in L_HARNESS_RUNTIME:
 				if not (path.parent / required).is_file():
 					failures.append(f"{rel}: missing runtime file `{required}`")
 

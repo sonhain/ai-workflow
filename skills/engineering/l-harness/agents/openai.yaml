@@ -1,0 +1,5 @@
+interface:
+  display_name: "L-Harness"
+  short_description: "Size L plus harness loop, two human gates"
+policy:
+  allow_implicit_invocation: false

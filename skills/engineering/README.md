@@ -9,6 +9,7 @@ Reachable only when you type them (Claude Code: `disable-model-invocation: true`
 - **[s](./s/SKILL.md)**: Size S shortcut. Implement, verify, optional compound.
 - **[m](./m/SKILL.md)**: Size M shortcut. Gated Steps 1-7, with resume.
 - **[l](./l/SKILL.md)**: Size L shortcut. Gated Steps 1-7 plus phases and obligations.
+- **[l-harness](./l-harness/SKILL.md)**: Size L plus the harness loop, with two mandatory human gates.
 - **[harness](./harness/SKILL.md)**: Autonomous long-horizon loop with an independent evaluator for size L multi-feature work.
 - **[swarm](./swarm/SKILL.md)**: Bounded multi-agent parallel build, research, review, or competing approaches.
 - **[ask-workflow](./ask-workflow/SKILL.md)**: Ask which skill or flow fits your situation. A router over the canonical 0-7 hybrid workflow.

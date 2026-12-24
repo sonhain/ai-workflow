@@ -6,29 +6,30 @@
 
 ## Branch
 
-- `cursor/harness-skill-scripts-7318`
+- `cursor/l-harness-skill-c769`
 
 ## What Changed
 
-- `/harness` runtime ships inside the skill folder.
-- Todo demo uses `node verify.mjs` and does not require `make`.
-- Fake evaluator picks `HARNESS_CHECK_CMD`, then `verify.mjs`, then
-  `make verify` only when `make` exists, then `npm test`, else skip.
-- Plugin manifests bumped to 1.5.2.
+- Added user-invoked `/l-harness`: size L grill/plan, harness loop, two
+  human gates.
+- Helper `run-l-harness.sh` loads `.harness.env`, retries exit 2/3 once,
+  and prints a summary.
+- Plugin manifests bumped to 1.5.3.
 
 ## Obligation Table State
 
-- Active: O-1 through O-13
-- Added / Revised / Retired in this unit: O-13 added
-- Retained functionality: 13/13
-- Conformance: 13/13
+- Active: O-1 through O-14
+- Added / Revised / Retired in this unit: O-9 revised, O-14 added
+- Retained functionality: 14/14
+- Conformance: 14/14
 
 ## Verification Stages
 
-- Static / lint: `python3 scripts/check-skills.py`
+- Static / lint: `python3 scripts/check-skills.py` (43 skills)
 - Build: not applicable
-- Unit / integration tests: `make verify`
-- Runtime: installed-skill todo demo, including PATH without `make`
+- Unit / integration tests: `make verify` green
+- Runtime: l-harness helper against the todo fixture, including install
+  and PATH without `make`
 
 ## Failing Checks
 

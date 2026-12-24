@@ -10,9 +10,9 @@ This rule is unconditional. It is not gated on `docs/obligations.md`. Never unil
 
 ## Canonical workflow (Steps 0-7)
 
-Shortcuts: `/s`, `/m`, `/l`. `/size-task` points at those commands.
+Shortcuts: `/s`, `/m`, `/l`, `/l-harness`. `/size-task` points at `/s`, `/m`, or `/l`.
 
-0. `/size-task` — S: `3 -> 4 -> 7`. M: `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7`. L: same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding`. Size L multi-feature work may run `/harness`.
+0. `/size-task` — S: `3 -> 4 -> 7`. M: `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7`. L: same as M, plus `docs/specs/<task>.state.md` and `/long-horizon-coding`. Size L multi-feature work may run `/harness`. `/l-harness` runs size L plus the harness loop with two human gates.
 1. `/grill-to-doc` — one question at a time; write `docs/specs/<task>.md`. Gate: every acceptance criterion maps to a test.
 2. `/plan` — save `docs/specs/<task>.plan.md`. Gate: human approves the plan.
 3. `/implement` — failing test first, small commits. If it is not in the spec, stop and ask.
