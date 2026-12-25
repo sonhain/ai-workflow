@@ -131,7 +131,7 @@ main_checkout_root() {
   if ! is_absolute_path "$git_common"; then
     git_common="${repo_root}/${git_common}"
   fi
-  (cd "$(dirname "$git_common")" && pwd)
+  prefer_logical_path "$(cd "$(dirname "$git_common")" && pwd)"
 }
 
 resolve_skill_dir() {
@@ -214,6 +214,12 @@ fi
 if ! node "$(to_native_path "${script_dir}/verify-contract.mjs")" "$(to_native_path "$features")"; then
   echo "ERROR: features contract is invalid"
   exit 1
+fi
+
+if node -e 'const f=require("fs");const x=JSON.parse(f.readFileSync(process.argv[1],"utf8"));process.exit(x.every(v=>Array.isArray(v.depends_on)&&Array.isArray(v.files))?0:1)' "$(to_native_path "$features")"; then
+  export TASK="$task" TARGET_DIR="$repo_root" AGENT_CMD EVAL_CMD
+  node "$(to_native_path "${script_dir}/scheduler.mjs")"
+  exit $?
 fi
 
 start_sha="$(git rev-parse HEAD)"

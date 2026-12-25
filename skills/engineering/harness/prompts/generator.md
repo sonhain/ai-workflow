@@ -3,7 +3,10 @@ You are the generator in a two-agent coding harness.
 Read `docs/specs/<task>.state.md`, `docs/specs/<task>.features.json`,
 `docs/specs/<task>.md`, and `docs/specs/<task>.plan.md` when those files
 exist. The task slug is in the `TASK` environment variable. Pick the FIRST
-feature whose `passes` value is false. Implement only that feature.
+feature whose `passes` value is false. If `FEATURE_ID` is set, implement
+only that ID, regardless of its position in the file. Implement only that feature.
+Run tests related to its changed files before committing; a separate grading
+step runs the full project check afterward.
 
 Follow the `/implement` discipline:
 

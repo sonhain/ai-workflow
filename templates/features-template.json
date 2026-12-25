@@ -3,6 +3,9 @@
     "id": "F1",
     "description": "Describe the unit-level user-visible behavior",
     "kind": "unit",
+    "depends_on": [],
+    "files": ["src/todo/**"],
+    "priority": 1,
     "steps": [
       "Run the unit test command that proves this feature",
       "Confirm the expected result"

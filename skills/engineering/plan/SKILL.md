@@ -29,6 +29,10 @@ and `"passes": false`. Start from
 [templates/features-template.json](../../../templates/features-template.json).
 `/harness` reads this file. Do not set `passes` to true in the plan.
 The file must be a top-level JSON array, not `{ "features": [...] }`.
+For parallel harness work, add `depends_on` (feature IDs), `files` (expected
+edited-file globs), and optional positive-integer `priority`. Split shared
+registration files into a separate feature where possible. Omitting either
+`depends_on` or `files` keeps that feature in legacy sequential order.
 Before asking for approval, validate it with
 `node <harness-skill-dir>/scripts/verify-contract.mjs docs/specs/<task>.features.json`.
 
