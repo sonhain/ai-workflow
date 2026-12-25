@@ -36,6 +36,10 @@ jobs:
   windows-harness:
     name: Harness on Windows Git Bash
     runs-on: windows-latest
+    # Git Bash copies binaries on `ln -s` unless MSYS requests .lnk symlinks.
+    # Copied bash/git cannot load msys-2.0.dll, so the no-make PATH test exits 127.
+    env:
+      MSYS: winsymlinks:lnk
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -1,5 +1,11 @@
 .PHONY: verify check-skills install install-antigravity test-install test-swarm test-integrity test-harness test-install-harness test-harness-no-make test-l-harness list-skills
 
+# Git Bash `ln -s` copies MSYS binaries unless this is set. Copied bash cannot
+# load msys-2.0.dll, which breaks the no-make PATH tests.
+ifdef MSYSTEM
+export MSYS := winsymlinks:lnk
+endif
+
 # This repository's verify gate: skill/plugin validation + installer smoke test
 # + swarm worktree helper tests + test-integrity checker and suite
 # + autonomous harness contract, loop, evaluator, and demo tests
