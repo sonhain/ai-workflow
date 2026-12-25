@@ -42,3 +42,5 @@ Shortcuts: `/s`, `/m`, `/l`, `/l-harness`. `/size-task` points at `/s`, `/m`, or
 ## Lessons Learned (Compound)
 
 <!-- Tối đa 3 dòng mỗi phiên. Review CLAUDE.md hàng tháng để prune. -->
+- Feature `integration`/`ui` trong `features.json` bắt buộc có `acceptance_steps` và verdict `PASS` phải kèm `evidence` + `negative_check`; bước `MANUAL:` bắt buộc `needs_human: true` và evaluator không được tự bật `passes: true`.
+- Khi mở rộng schema `features.json`, luôn mặc định `kind: "unit"` và `needs_human: false` để giữ tương thích ngược với fixture/test cũ.

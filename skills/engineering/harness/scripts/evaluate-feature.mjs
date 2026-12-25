@@ -39,7 +39,7 @@ function gitStatus() {
   return result.stdout;
 }
 
-function writeEvalLog(task, result, verdict, reason) {
+function writeEvalLog(task, result, verdict, reason, extra = {}) {
   const usage = parseUsage(`${result.stdout}\n${result.stderr}`);
   const record = {
     ts: new Date().toISOString(),
@@ -53,6 +53,7 @@ function writeEvalLog(task, result, verdict, reason) {
     verdict,
     reason,
     newCommit: true,
+    ...extra,
   };
   if (process.env.HARNESS_EVALUATOR_AGENT || process.env.HARNESS_AGENT) {
     record.agent = process.env.HARNESS_EVALUATOR_AGENT || process.env.HARNESS_AGENT;
@@ -67,6 +68,110 @@ function writeEvalLog(task, result, verdict, reason) {
     record.costUsd = usage.costUsd;
   }
   appendLog(TARGET_DIR, task, record);
+}
+
+function writeTierLogs(task, tiers) {
+  for (const entry of tiers) {
+    appendLog(TARGET_DIR, task, {
+      ts: new Date().toISOString(),
+      task,
+      round: LOOP_ROUND,
+      phase: "eval-tier",
+      feature: FEATURE_ID,
+      tier: entry.tier,
+      ok: Boolean(entry.ok),
+    });
+  }
+}
+
+function compareSemver(a, b) {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) {
+      return (pa[i] ?? 0) - (pb[i] ?? 0);
+    }
+  }
+  return 0;
+}
+
+function checkRequires(requires) {
+  if (!requires || typeof requires !== "object") {
+    return null;
+  }
+  if (requires.os && process.platform !== requires.os) {
+    return `environment missing: requires os ${requires.os}, current ${process.platform}`;
+  }
+  if (Array.isArray(requires.binaries)) {
+    for (const spec of requires.binaries) {
+      const match = String(spec).trim().match(/^([^>=<\s]+)(?:>=(\d+\.\d+\.\d+))?$/);
+      if (!match) {
+        return `environment missing: invalid binary spec ${spec}`;
+      }
+      const [, bin, minVersion] = match;
+      const probe = spawnSync(bin, ["--version"], {
+        encoding: "utf8",
+        shell: process.platform === "win32",
+      });
+      if (probe.error || probe.status !== 0) {
+        return `environment missing: binary ${bin} not found`;
+      }
+      if (minVersion) {
+        const output = `${probe.stdout ?? ""}\n${probe.stderr ?? ""}`;
+        const verMatch = output.match(/(\d+\.\d+\.\d+)/);
+        if (!verMatch || compareSemver(verMatch[1], minVersion) < 0) {
+          return `environment missing: binary ${bin} requires >=${minVersion} (found ${verMatch ? verMatch[1] : "unknown"})`;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function findManualStep(item) {
+  const lists = [
+    item.steps ?? [],
+    item.contract_steps ?? [],
+    item.acceptance_steps ?? [],
+  ];
+  for (const list of lists) {
+    for (const step of list) {
+      if (typeof step === "string" && step.trim().startsWith("MANUAL:")) {
+        return step.trim();
+      }
+    }
+  }
+  return null;
+}
+
+function requiresStrictEvidence(item) {
+  const kind = item.kind ?? "unit";
+  return (
+    kind === "integration" ||
+    kind === "ui" ||
+    Boolean(item.profile) ||
+    (Array.isArray(item.acceptance_steps) && item.acceptance_steps.length > 0)
+  );
+}
+
+function deriveTiers(item, passed, parsedTiers) {
+  if (Array.isArray(parsedTiers) && parsedTiers.length > 0) {
+    return parsedTiers.filter(
+      (t) =>
+        t &&
+        typeof t === "object" &&
+        ["unit", "contract", "acceptance"].includes(t.tier) &&
+        typeof t.ok === "boolean",
+    );
+  }
+  const tiers = [{ tier: "unit", ok: passed }];
+  if (Array.isArray(item.contract_steps) && item.contract_steps.length > 0) {
+    tiers.push({ tier: "contract", ok: passed });
+  }
+  if (Array.isArray(item.acceptance_steps) && item.acceptance_steps.length > 0) {
+    tiers.push({ tier: "acceptance", ok: passed });
+  }
+  return tiers;
 }
 
 if (!FEATURE_ID) {
@@ -117,6 +222,21 @@ if (!feature) {
 
 if (gitStatus().trim() !== "") {
   fail("git status --porcelain is not clean");
+}
+
+const envMissingReason = checkRequires(feature.requires);
+if (envMissingReason) {
+  mkdirSync(dirname(progressPath), { recursive: true });
+  appendFileSync(progressPath, `EVAL FAIL ${FEATURE_ID}: ${envMissingReason}\n`);
+  writeTierLogs(task, [{ tier: "acceptance", ok: false }]);
+  writeEvalLog(
+    task,
+    { stdout: "", stderr: "", durationMs: 0, status: 2, timedOut: false },
+    "FAIL",
+    envMissingReason,
+  );
+  console.log(`FAIL: ${FEATURE_ID} - ${envMissingReason}`);
+  process.exit(2);
 }
 
 let promptEnv;
@@ -214,16 +334,60 @@ if (!parsed) {
   fail("evaluator JSON must be {verdict: PASS|FAIL, reason: non-empty string}");
 }
 
+const manualStep = findManualStep(feature);
+if (parsed.verdict === "PASS" && (manualStep || feature.needs_human === true)) {
+  const manualDesc = manualStep
+    ? manualStep.replace(/^MANUAL:\s*/, "")
+    : "manual acceptance required";
+  const reason = `needs_human: ${manualDesc}`;
+  const tiers = [
+    { tier: "unit", ok: true },
+    ...(Array.isArray(feature.contract_steps) && feature.contract_steps.length > 0
+      ? [{ tier: "contract", ok: true }]
+      : []),
+    { tier: "acceptance", ok: false },
+  ];
+  mkdirSync(dirname(progressPath), { recursive: true });
+  appendFileSync(progressPath, `EVAL AWAITING_HUMAN ${FEATURE_ID}: ${reason}\n`);
+  writeTierLogs(task, tiers);
+  writeEvalLog(task, evalResult, "FAIL", reason);
+  console.log(`FAIL: ${FEATURE_ID} - ${reason}`);
+  process.exit(2);
+}
+
+if (parsed.verdict === "PASS" && requiresStrictEvidence(feature)) {
+  const hasEvidence = Array.isArray(parsed.evidence) && parsed.evidence.length > 0;
+  const hasNegativeCheck =
+    parsed.negative_check !== null &&
+    typeof parsed.negative_check === "object" &&
+    !Array.isArray(parsed.negative_check);
+  if (!hasEvidence || !hasNegativeCheck) {
+    const reason = `missing required evidence or negative_check for ${feature.kind ?? "strict"} feature`;
+    mkdirSync(dirname(progressPath), { recursive: true });
+    appendFileSync(progressPath, `EVAL FAIL ${FEATURE_ID}: ${reason}\n`);
+    writeTierLogs(task, deriveTiers(feature, false, parsed.tiers));
+    writeEvalLog(task, evalResult, "FAIL", reason);
+    console.log(`FAIL: ${FEATURE_ID} - ${reason}`);
+    process.exit(2);
+  }
+}
+
 if (parsed.verdict === "PASS") {
   feature.passes = true;
   writeFileSync(featureListPath, `${JSON.stringify(features, null, 2)}\n`);
-  writeEvalLog(task, evalResult, "PASS", parsed.reason);
+  writeTierLogs(task, deriveTiers(feature, true, parsed.tiers));
+  const extra = {};
+  if (parsed.profile) extra.profile = parsed.profile;
+  if (Array.isArray(parsed.evidence)) extra.evidence = parsed.evidence;
+  if (parsed.negative_check) extra.negative_check = parsed.negative_check;
+  writeEvalLog(task, evalResult, "PASS", parsed.reason, extra);
   console.log(`PASS: ${FEATURE_ID} - ${parsed.reason}`);
   process.exit(0);
 }
 
 mkdirSync(dirname(progressPath), { recursive: true });
 appendFileSync(progressPath, `EVAL FAIL ${FEATURE_ID}: ${parsed.reason}\n`);
+writeTierLogs(task, deriveTiers(feature, false, parsed.tiers));
 writeEvalLog(task, evalResult, "FAIL", parsed.reason);
 console.log(`FAIL: ${FEATURE_ID} - ${parsed.reason}`);
 process.exit(2);

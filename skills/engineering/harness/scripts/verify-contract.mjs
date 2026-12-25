@@ -102,6 +102,69 @@ for (let index = 0; index < data.length; index += 1) {
     }
   }
 
+  const VALID_KINDS = new Set(["unit", "integration", "ui"]);
+  const kind = item.kind ?? "unit";
+  if (item.kind !== undefined && (!isNonEmptyString(item.kind) || !VALID_KINDS.has(item.kind))) {
+    fail(`${label} kind must be one of: unit, integration, ui`);
+  }
+
+  if (item.profile !== undefined && !isNonEmptyString(item.profile)) {
+    fail(`${label} profile must be a non-empty string when present`);
+  }
+
+  if (item.requires !== undefined) {
+    if (!isPlainObject(item.requires)) {
+      fail(`${label} requires must be a plain object when present`);
+    }
+    if (item.requires.os !== undefined && !isNonEmptyString(item.requires.os)) {
+      fail(`${label} requires.os must be a non-empty string when present`);
+    }
+    if (item.requires.binaries !== undefined) {
+      if (!Array.isArray(item.requires.binaries)) {
+        fail(`${label} requires.binaries must be an array of non-empty strings`);
+      }
+      for (let binIndex = 0; binIndex < item.requires.binaries.length; binIndex += 1) {
+        if (!isNonEmptyString(item.requires.binaries[binIndex])) {
+          fail(`${label} requires.binaries[${binIndex}] must be a non-empty string`);
+        }
+      }
+    }
+  }
+
+  for (const field of ["contract_steps", "acceptance_steps"]) {
+    if (item[field] !== undefined) {
+      if (!Array.isArray(item[field])) {
+        fail(`${label} ${field} must be an array of non-empty strings when present`);
+      }
+      for (let sIndex = 0; sIndex < item[field].length; sIndex += 1) {
+        if (!isNonEmptyString(item[field][sIndex])) {
+          fail(`${label} ${field}[${sIndex}] must be a non-empty string`);
+        }
+      }
+    }
+  }
+
+  if (item.needs_human !== undefined && typeof item.needs_human !== "boolean") {
+    fail(`${label} needs_human must be a boolean when present`);
+  }
+  const needsHuman = item.needs_human ?? false;
+
+  if ((kind === "integration" || kind === "ui") && (!Array.isArray(item.acceptance_steps) || item.acceptance_steps.length === 0)) {
+    fail(`${label} (${kind}) must define a non-empty acceptance_steps array`);
+  }
+
+  const allStepLists = [
+    item.steps,
+    ...(Array.isArray(item.contract_steps) ? [item.contract_steps] : []),
+    ...(Array.isArray(item.acceptance_steps) ? [item.acceptance_steps] : []),
+  ];
+  const hasManualStep = allStepLists.some((list) =>
+    list.some((step) => step.trim().startsWith("MANUAL:")),
+  );
+  if (hasManualStep && needsHuman !== true) {
+    fail(`${label} has a MANUAL: step and must set needs_human: true`);
+  }
+
   if (typeof item.passes !== "boolean") {
     fail(`${label} passes must be a boolean`);
   }

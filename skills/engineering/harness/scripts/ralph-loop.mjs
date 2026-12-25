@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -87,8 +87,27 @@ function readFeatures() {
   return JSON.parse(readFileSync(featureListPath, "utf8"));
 }
 
+const awaitingHumanIds = new Set();
+
+function loadAwaitingHumanFromState() {
+  if (!existsSync(progressPath)) {
+    return;
+  }
+  const content = readFileSync(progressPath, "utf8");
+  for (const line of content.split(/\r?\n/)) {
+    const match = line.match(/^EVAL AWAITING_HUMAN ([^:\s]+)/);
+    if (match) {
+      awaitingHumanIds.add(match[1]);
+    }
+  }
+}
+
 function firstFailingFeature() {
-  return readFeatures().find((feature) => feature.passes === false) ?? null;
+  return (
+    readFeatures().find(
+      (feature) => feature.passes === false && !awaitingHumanIds.has(feature.id),
+    ) ?? null
+  );
 }
 
 function passesById(features) {
@@ -203,6 +222,11 @@ function finish(code, message) {
   if (message) {
     console.log(message);
   }
+  if (awaitingHumanIds.size > 0) {
+    console.log(
+      `AWAITING HUMAN (${awaitingHumanIds.size}): ${[...awaitingHumanIds].join(", ")}`,
+    );
+  }
   const records = readLog(harnessLogPath);
   printSummary(summarize(records, Date.now() - loopStarted), harnessLogPath);
   process.exit(code);
@@ -270,6 +294,11 @@ async function evaluateFirstFailingFeature(round) {
   }
 
   if (result.status === 2) {
+    if (String(result.stdout ?? "").includes("needs_human:")) {
+      awaitingHumanIds.add(failing.id);
+      commitFiles([progressRel, harnessLogRel], `harness: mark ${failing.id} awaiting_human`);
+      return;
+    }
     commitFiles([progressRel, harnessLogRel], `harness: record eval fail ${failing.id}`);
     return;
   }
@@ -305,8 +334,14 @@ if (AGENT_CMD.includes("--full-auto")) {
 const skillDir = resolveSkillDir(TARGET_DIR);
 process.env.HARNESS_SKILL_DIR = skillDir;
 
+loadAwaitingHumanFromState();
+
 if (verifyContract()) {
   finish(0, "DONE: all features passing");
+}
+
+if (!firstFailingFeature() && awaitingHumanIds.size > 0) {
+  finish(0, `DONE: all automated features passing (${awaitingHumanIds.size} awaiting_human)`);
 }
 
 let stuck = 0;
@@ -381,6 +416,13 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
 
   if (verifyContract()) {
     finish(0, `DONE: all features passing at round ${round}`);
+  }
+
+  if (!firstFailingFeature() && awaitingHumanIds.size > 0) {
+    finish(
+      0,
+      `DONE: all automated features passing at round ${round} (${awaitingHumanIds.size} awaiting_human)`,
+    );
   }
 
   if (stuck >= MAX_STUCK) {

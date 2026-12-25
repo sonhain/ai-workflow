@@ -1,16 +1,52 @@
 [
   {
     "id": "F1",
-    "description": "Describe the user-visible behavior",
+    "description": "Describe the unit-level user-visible behavior",
+    "kind": "unit",
     "steps": [
-      "Run the command or UI step that proves this feature",
+      "Run the unit test command that proves this feature",
       "Confirm the expected result"
+    ],
+    "passes": false
+  },
+  {
+    "id": "F2-integration-example",
+    "description": "Client calls real external binary or API end-to-end",
+    "kind": "integration",
+    "profile": "cli",
+    "requires": {
+      "os": "win32",
+      "binaries": ["node>=20.0.0"]
+    },
+    "steps": [
+      "pnpm vitest run src/client.test.ts"
+    ],
+    "contract_steps": [
+      "node scripts/contract/binary-contract.mjs"
+    ],
+    "acceptance_steps": [
+      "node scripts/smoke/run-real-check.mjs"
+    ],
+    "needs_human": false,
+    "passes": false
+  },
+  {
+    "id": "F3-manual-ui-example",
+    "description": "Feature requiring manual confirmation on real OS/UI",
+    "kind": "ui",
+    "profile": "desktop-gui",
+    "steps": [
+      "pnpm vitest run src/permissions.test.ts"
+    ],
+    "acceptance_steps": [
+      "MANUAL: Trigger the real UI flow and confirm permission dialog + expected output."
     ],
     "ui_steps": [
       { "action": "goto", "url": "/" },
       { "action": "click", "role": "button", "name": "Save" },
       { "action": "expectText", "text": "Saved" }
     ],
+    "needs_human": true,
     "passes": false
   }
 ]

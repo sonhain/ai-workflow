@@ -24,7 +24,7 @@ to_native_path() {
 }
 
 usage() {
-	echo "ERROR: usage: run-l-harness.sh <task> [--auto] [--agent agy|claude|codex|cursor] [--allow-mixed-agents]"
+	echo "ERROR: usage: run-l-harness.sh <task> [--auto] [--agent agy|claude|codex|cursor] [--allow-mixed-agents] [--resume-from <branch>]"
 	echo "ERROR: usage: run-l-harness.sh --status <task>"
 	echo "ERROR: usage: run-l-harness.sh --doctor [task] [--agent agy|claude|codex|cursor]"
 	exit 1
@@ -35,6 +35,7 @@ status_mode=0
 doctor_mode=0
 allow_mixed=0
 flag_agent=""
+resume_from=""
 task=""
 
 while [[ $# -gt 0 ]]; do
@@ -59,6 +60,11 @@ while [[ $# -gt 0 ]]; do
 		--allow-mixed-agents)
 			allow_mixed=1
 			shift
+			;;
+		--resume-from)
+			[[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: --resume-from requires a branch name"; exit 1; }
+			resume_from="$2"
+			shift 2
 			;;
 		-h|--help)
 			usage
@@ -617,6 +623,11 @@ if [[ -n "$HARNESS_CHECK_CMD" ]]; then
 fi
 if [[ -n "$MAX_LOOPS" ]]; then
 	export MAX_LOOPS
+elif [[ -f "docs/specs/${task}.features.json" ]] && command -v node >/dev/null 2>&1; then
+	feature_count="$(node -e 'try { const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (Array.isArray(d)) console.log(d.length); } catch {}' "docs/specs/${task}.features.json" 2>/dev/null || true)"
+	if [[ -n "$feature_count" && "$feature_count" =~ ^[1-9][0-9]*$ ]]; then
+		echo "HINT: MAX_LOOPS not set; suggested MAX_LOOPS=$((feature_count * 2)) (2 x ${feature_count} features)"
+	fi
 fi
 if [[ -n "$MAX_STUCK" ]]; then
 	export MAX_STUCK
@@ -661,12 +672,15 @@ export TASK="$task"
 
 run_once() {
 	local output status
-	set +e
+	local extra_args=()
 	if [[ "$allow_mixed" -eq 1 ]]; then
-		output="$(bash "${harness_scripts}/harness.sh" "$task" --agent "$RESOLVED_AGENT" --allow-mixed-agents 2>&1)"
-	else
-		output="$(bash "${harness_scripts}/harness.sh" "$task" --agent "$RESOLVED_AGENT" 2>&1)"
+		extra_args+=(--allow-mixed-agents)
 	fi
+	if [[ -n "$resume_from" ]]; then
+		export HARNESS_RESUME_FROM="$resume_from"
+	fi
+	set +e
+	output="$(bash "${harness_scripts}/harness.sh" "$task" --agent "$RESOLVED_AGENT" "${extra_args[@]}" 2>&1)"
 	status=$?
 	set -e
 	printf '%s\n' "$output"
@@ -674,6 +688,9 @@ run_once() {
 	last_status="$status"
 	last_worktree="$(printf '%s\n' "$output" | awk '/^worktree: / { print substr($0, 11) }' | tail -n 1)"
 	last_branch="$(printf '%s\n' "$output" | awk '/^branch: / { print substr($0, 9) }' | tail -n 1)"
+	if [[ -n "$last_branch" ]]; then
+		resume_from="$last_branch"
+	fi
 }
 
 worktrees=()

@@ -155,6 +155,166 @@ console.log(JSON.stringify({ status: "SUCCESS", response: verdict + "\\n", usage
     assert.equal(readFeatures(dir)[0].passes, true);
   }
 
+  {
+    const dir = createRepo("requires-missing-os");
+    writeFileSync(
+      join(dir, featuresRel),
+      `${JSON.stringify([
+        {
+          id: "F1",
+          description: "OS specific",
+          kind: "integration",
+          requires: { os: "nonexistent-os-xyz" },
+          steps: ["unit test"],
+          acceptance_steps: ["real test"],
+          passes: false,
+        },
+      ], null, 2)}\n`,
+    );
+    git(dir, ["add", featuresRel]);
+    git(dir, ["commit", "-m", "add requires os"]);
+    const evaluatorPath = writeEvaluator(
+      "should-not-run.mjs",
+      `console.log(JSON.stringify({ verdict: "PASS", reason: "should not run" }));\n`,
+    );
+    const result = runEvaluate(dir, "F1", evaluatorPath);
+    assert.equal(result.status, 2, result.stderr || result.stdout);
+    assert.ok(result.stdout.includes("environment missing"), result.stdout);
+    assert.equal(readFeatures(dir)[0].passes, false);
+  }
+
+  {
+    const dir = createRepo("requires-missing-binary");
+    writeFileSync(
+      join(dir, featuresRel),
+      `${JSON.stringify([
+        {
+          id: "F1",
+          description: "Binary specific",
+          kind: "integration",
+          requires: { binaries: ["definitely-missing-bin-xyz>=1.0.0"] },
+          steps: ["unit test"],
+          acceptance_steps: ["real test"],
+          passes: false,
+        },
+      ], null, 2)}\n`,
+    );
+    git(dir, ["add", featuresRel]);
+    git(dir, ["commit", "-m", "add requires binary"]);
+    const evaluatorPath = writeEvaluator(
+      "should-not-run-bin.mjs",
+      `console.log(JSON.stringify({ verdict: "PASS", reason: "should not run" }));\n`,
+    );
+    const result = runEvaluate(dir, "F1", evaluatorPath);
+    assert.equal(result.status, 2, result.stderr || result.stdout);
+    assert.ok(result.stdout.includes("environment missing"), result.stdout);
+    assert.equal(readFeatures(dir)[0].passes, false);
+  }
+
+  {
+    const dir = createRepo("manual-never-passes");
+    writeFileSync(
+      join(dir, featuresRel),
+      `${JSON.stringify([
+        {
+          id: "F1",
+          description: "Manual UI flow",
+          kind: "ui",
+          steps: ["unit test"],
+          acceptance_steps: ["MANUAL: Click Allow in permission dialog"],
+          needs_human: true,
+          passes: false,
+        },
+      ], null, 2)}\n`,
+    );
+    git(dir, ["add", featuresRel]);
+    git(dir, ["commit", "-m", "add manual feature"]);
+    const evaluatorPath = writeEvaluator(
+      "manual-eval.mjs",
+      `console.log(JSON.stringify({ verdict: "PASS", reason: "unit green", evidence: [{ kind: "command", cmd: "unit", exit: 0 }], negative_check: { case: "deny", result: "ok" } }));\n`,
+    );
+    const result = runEvaluate(dir, "F1", evaluatorPath);
+    assert.equal(result.status, 2, result.stderr || result.stdout);
+    assert.ok(result.stdout.includes("needs_human:"), result.stdout);
+    assert.equal(readFeatures(dir)[0].passes, false);
+  }
+
+  {
+    const dir = createRepo("strict-missing-evidence");
+    writeFileSync(
+      join(dir, featuresRel),
+      `${JSON.stringify([
+        {
+          id: "F1",
+          description: "Integration without evidence",
+          kind: "integration",
+          steps: ["unit test"],
+          contract_steps: ["contract test"],
+          acceptance_steps: ["real smoke test"],
+          passes: false,
+        },
+      ], null, 2)}\n`,
+    );
+    git(dir, ["add", featuresRel]);
+    git(dir, ["commit", "-m", "add integration feature"]);
+    const evaluatorPath = writeEvaluator(
+      "no-evidence-eval.mjs",
+      `console.log(JSON.stringify({ verdict: "PASS", reason: "looks good" }));\n`,
+    );
+    const result = runEvaluate(dir, "F1", evaluatorPath);
+    assert.equal(result.status, 2, result.stderr || result.stdout);
+    assert.ok(result.stdout.includes("evidence"), result.stdout);
+    assert.equal(readFeatures(dir)[0].passes, false);
+  }
+
+  {
+    const dir = createRepo("strict-with-evidence-and-tiers");
+    writeFileSync(
+      join(dir, featuresRel),
+      `${JSON.stringify([
+        {
+          id: "F1",
+          description: "Integration with full evidence",
+          kind: "integration",
+          profile: "cli",
+          requires: { binaries: ["node>=18.0.0"] },
+          steps: ["unit test"],
+          contract_steps: ["contract test"],
+          acceptance_steps: ["real smoke test"],
+          passes: false,
+        },
+      ], null, 2)}\n`,
+    );
+    git(dir, ["add", featuresRel]);
+    git(dir, ["commit", "-m", "add integration feature with evidence"]);
+    const evaluatorPath = writeEvaluator(
+      "with-evidence-eval.mjs",
+      `console.log(JSON.stringify({
+        verdict: "PASS",
+        reason: "all 3 tiers green",
+        profile: "cli",
+        evidence: [{ kind: "command", cmd: "node --version", exit: 0, output_tail: "v22" }],
+        negative_check: { case: "bad arg", result: "exit 64" }
+      }));\n`,
+    );
+    const result = runEvaluate(dir, "F1", evaluatorPath);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.equal(readFeatures(dir)[0].passes, true);
+    const logLines = readFileSync(join(dir, "docs", "specs", `${TASK}.harness-log.jsonl`), "utf8")
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line));
+    const tiers = logLines.filter((entry) => entry.tier);
+    assert.deepEqual(
+      tiers.map((t) => ({ tier: t.tier, ok: t.ok })),
+      [
+        { tier: "unit", ok: true },
+        { tier: "contract", ok: true },
+        { tier: "acceptance", ok: true },
+      ],
+    );
+  }
+
   console.log("OK: all evaluator tests passed");
 } finally {
   rmSync(tempRoot, { recursive: true, force: true });

@@ -148,6 +148,82 @@ try {
     assert.ok(result.stdout.includes("{\"features\":[...]}"), result.stdout);
   }
 
+  {
+    const fixture = writeFixture("integration-valid.json", [
+      {
+        ...validItem("F1", false),
+        kind: "integration",
+        profile: "cli",
+        requires: { os: "win32", binaries: ["cua-driver>=0.85.0", "git"] },
+        contract_steps: ["node scripts/contract/cua-driver-contract.mjs"],
+        acceptance_steps: ["node scripts/smoke/list-windows.mjs --expect-min 1"],
+        needs_human: false,
+      },
+      {
+        ...validItem("F2", false),
+        kind: "ui",
+        profile: "desktop-gui",
+        acceptance_steps: [
+          "MANUAL: Open Hermes chat and verify permission prompt.",
+        ],
+        needs_human: true,
+      },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.stdout.trim(), "OK: 0/2 features passing");
+  }
+
+  {
+    const fixture = writeFixture("invalid-kind.json", [
+      { ...validItem("F1", false), kind: "e2e" },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.ok(result.stdout.includes("kind"), result.stdout);
+  }
+
+  {
+    const fixture = writeFixture("integration-missing-acceptance.json", [
+      { ...validItem("F1", false), kind: "integration" },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.ok(result.stdout.includes("acceptance_steps"), result.stdout);
+  }
+
+  {
+    const fixture = writeFixture("ui-empty-acceptance.json", [
+      { ...validItem("F1", false), kind: "ui", acceptance_steps: [] },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.ok(result.stdout.includes("acceptance_steps"), result.stdout);
+  }
+
+  {
+    const fixture = writeFixture("manual-without-needs-human.json", [
+      {
+        ...validItem("F1", false),
+        kind: "integration",
+        acceptance_steps: ["MANUAL: Click allow in dialog"],
+        needs_human: false,
+      },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.ok(result.stdout.includes("needs_human"), result.stdout);
+  }
+
+  {
+    const fixture = writeFixture("bad-requires.json", [
+      { ...validItem("F1", false), requires: { os: 123 } },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.ok(result.stdout.includes("requires"), result.stdout);
+  }
+
   console.log("OK: all contract verifier tests passed");
 } finally {
   rmSync(tempDir, { recursive: true, force: true });
