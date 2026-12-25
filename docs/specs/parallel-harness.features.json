@@ -1,0 +1,56 @@
+[
+  {
+    "id": "F1-contract-and-measurement",
+    "description": "Validate dependency and file contracts and report measured harness timing",
+    "depends_on": [],
+    "files": ["skills/engineering/harness/scripts/verify-contract.mjs", "skills/engineering/harness/scripts/measure-log.mjs", "templates/features-template.json", "skills/engineering/plan/SKILL.md", "skills/engineering/l-harness/SKILL.md"],
+    "priority": 1,
+    "steps": ["Run contract tests covering valid dependencies, unknown IDs, cycles, files, priority, and legacy contracts", "Run measurement tests for phase and feature totals and missing logs"],
+    "passes": false
+  },
+  {
+    "id": "F2-safe-setup-reuse",
+    "description": "Reuse dependency data only when the lockfile and environment match",
+    "depends_on": [],
+    "files": ["skills/engineering/harness/scripts/setup-worktree.mjs"],
+    "priority": 1,
+    "steps": ["Run setup tests proving lockfile identity permits reuse and lockfile changes force installation"],
+    "passes": false
+  },
+  {
+    "id": "F3-fixed-feature-worker",
+    "description": "Run a single fixed feature with focused generator checks",
+    "depends_on": ["F1-contract-and-measurement"],
+    "files": ["skills/engineering/harness/scripts/ralph-loop.mjs", "skills/engineering/harness/prompts/generator.md"],
+    "priority": 1,
+    "steps": ["Run fake-agent tests proving FEATURE_ID isolation and unchanged evaluator and git gates"],
+    "passes": false
+  },
+  {
+    "id": "F4-scheduler",
+    "description": "Schedule independent features across isolated workers with budgets and parked failures",
+    "depends_on": ["F1-contract-and-measurement", "F2-safe-setup-reuse", "F3-fixed-feature-worker"],
+    "files": ["skills/engineering/harness/scripts/scheduler.mjs", "skills/engineering/harness/scripts/harness.sh"],
+    "priority": 2,
+    "steps": ["Run fake-agent tests proving dependency order, parallel speed, file exclusion, worker limit, failure parking, budgets, and worker count 1"],
+    "passes": false
+  },
+  {
+    "id": "F5-merge-queue",
+    "description": "Integrate passing feature branches serially and roll back failed merge verification",
+    "depends_on": ["F4-scheduler"],
+    "files": ["skills/engineering/harness/scripts/scheduler.mjs"],
+    "priority": 2,
+    "steps": ["Run fake-agent tests proving conflict retry from the latest integration head and rollback after failed merge verification", "Confirm no branch is merged into uat or main"],
+    "passes": false
+  },
+  {
+    "id": "F6-config-events-status",
+    "description": "Expose worker configuration, progress events, and feature status in l-harness",
+    "depends_on": ["F5-merge-queue"],
+    "files": ["skills/engineering/l-harness/scripts/run-l-harness.sh", "skills/engineering/l-harness/templates/harness.env.example", "skills/engineering/harness/scripts/scheduler.mjs"],
+    "priority": 3,
+    "steps": ["Run status tests proving feature, worker, state, and duration output and events JSONL", "Run make verify and scripts/check-test-integrity.sh"],
+    "passes": false
+  }
+]
