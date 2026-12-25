@@ -15,6 +15,7 @@ import { loadPromptEnv, resolveSkillDir } from "./harness-prompt.mjs";
 import { samePath } from "./path-normalize.mjs";
 import { permissionDenial } from "./permission-denial.mjs";
 import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
+import { readJsonFile } from "./json-file.mjs";
 
 const TARGET_DIR = process.env.TARGET_DIR ?? process.cwd();
 const TASK = process.env.TASK;
@@ -85,7 +86,7 @@ function gitStatusPorcelain() {
 }
 
 function readFeatures() {
-  return JSON.parse(readFileSync(featureListPath, "utf8"));
+  return readJsonFile(featureListPath);
 }
 
 const awaitingHumanIds = new Set();

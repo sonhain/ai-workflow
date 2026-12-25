@@ -6,6 +6,7 @@ import { appendLog, parseUsage } from "./harness-log.mjs";
 import { loadPromptEnv } from "./harness-prompt.mjs";
 import { permissionDenial } from "./permission-denial.mjs";
 import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
+import { readJsonFile } from "./json-file.mjs";
 
 const FEATURE_ID = process.env.FEATURE_ID;
 const EVAL_CMD = process.env.EVAL_CMD;
@@ -214,7 +215,7 @@ if (verify.status !== 0) {
   process.exit(1);
 }
 
-const features = JSON.parse(readFileSync(featureListPath, "utf8"));
+const features = readJsonFile(featureListPath);
 const feature = features.find((item) => item.id === FEATURE_ID);
 if (!feature) {
   fail(`FEATURE_ID not found: ${FEATURE_ID}`);

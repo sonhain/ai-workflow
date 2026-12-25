@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { readJsonFile } from "./json-file.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(process.env.TARGET_DIR || process.cwd());
@@ -53,7 +54,7 @@ if (contract.status !== 0) fail(contract.stdout.trim() || "invalid contract");
 
 if (git("status", "--porcelain")) fail("git status gate: working tree is dirty");
 
-const features = JSON.parse(readFileSync(featuresPath, "utf8"));
+const features = readJsonFile(featuresPath);
 const byId = new Map(features.map((feature) => [feature.id, feature]));
 for (const id of ids) {
   if (!byId.has(id)) fail(`unknown feature id: ${id}`);

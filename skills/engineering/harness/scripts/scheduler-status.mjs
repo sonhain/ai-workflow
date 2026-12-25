@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJsonFile } from "./json-file.mjs";
 
 const root = process.argv[2] || process.cwd();
 const task = process.argv[3];
@@ -14,7 +15,7 @@ const path = join(runs, latest, "events.jsonl");
 const events = readFileSync(path, "utf8").split(/\r?\n/).filter(Boolean).map(JSON.parse);
 const contractPath = join(root, "docs", "specs", `${task}.features.json`);
 const features = new Map(existsSync(contractPath)
-  ? JSON.parse(readFileSync(contractPath, "utf8")).map((feature) => [feature.id, { state: feature.passes ? "merged" : "pending", worker: "-", durationMs: 0 }])
+  ? readJsonFile(contractPath).map((feature) => [feature.id, { state: feature.passes ? "merged" : "pending", worker: "-", durationMs: 0 }])
   : []);
 for (const event of events) {
   if (!event.feature) continue;

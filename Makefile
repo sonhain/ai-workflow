@@ -29,6 +29,7 @@ test-integrity:
 
 test-harness:
 	node skills/engineering/harness/scripts/test-path-normalize.mjs
+	node skills/engineering/harness/scripts/test-json-bom.mjs
 	node skills/engineering/harness/scripts/test-verify-contract.mjs
 	node skills/engineering/harness/scripts/test-parallel-contract.mjs
 	node skills/engineering/harness/scripts/test-measure-log.mjs

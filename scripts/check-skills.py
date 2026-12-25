@@ -129,6 +129,7 @@ HARNESS_RUNTIME = (
 	"scripts/ralph-loop.mjs",
 	"scripts/evaluate-feature.mjs",
 	"scripts/verify-contract.mjs",
+	"scripts/json-file.mjs",
 	"scripts/scheduler.mjs",
 	"scripts/scheduler-status.mjs",
 	"scripts/measure-log.mjs",

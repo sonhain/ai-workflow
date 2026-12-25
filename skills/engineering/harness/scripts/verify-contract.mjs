@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { parseJsonText } from "./json-file.mjs";
 
 const task = process.env.TASK;
 const defaultPath = task ? `docs/specs/${task}.features.json` : null;
@@ -34,7 +35,7 @@ try {
 
 let data;
 try {
-  data = JSON.parse(raw);
+  data = parseJsonText(raw);
 } catch {
   fail(`invalid JSON in ${filePath}`);
 }

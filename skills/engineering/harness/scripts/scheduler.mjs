@@ -13,6 +13,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTimed } from "./run-with-timeout.mjs";
+import { readJsonFile } from "./json-file.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(process.env.TARGET_DIR || process.cwd());
@@ -132,7 +133,7 @@ async function main() {
   });
   if (contract.status !== 0) throw new Error(contract.stdout.trim() || "invalid contract");
   if (git(root, "status", "--porcelain")) throw new Error("git status gate: working tree is dirty");
-  const features = JSON.parse(readFileSync(featuresPath, "utf8"));
+  const features = readJsonFile(featuresPath);
   const maxLoops = positive("MAX_LOOPS", 2 * features.length);
   const started = Date.now();
   const budgetMs = process.env.MAX_TOTAL_SEC
@@ -291,7 +292,7 @@ async function main() {
       appendFileSync(runLog, `${JSON.stringify({ ...row, worker: name, feature: feature.id })}\n`);
     }
     reservedRounds -= loopLimit;
-    const workerFeatures = JSON.parse(readFileSync(join(path, "docs", "specs", `${task}.features.json`), "utf8"));
+    const workerFeatures = readJsonFile(join(path, "docs", "specs", `${task}.features.json`));
     const passed = result.status === 0 && workerFeatures.find((item) => item.id === feature.id)?.passes === true;
     const awaitingHuman = existsSync(join(path, "docs", "specs", `${task}.state.md`)) &&
       readFileSync(join(path, "docs", "specs", `${task}.state.md`), "utf8")
@@ -344,7 +345,7 @@ async function main() {
       }
 
       const mergedFeaturesPath = join(integration, "docs", "specs", `${task}.features.json`);
-      const mergedFeatures = JSON.parse(readFileSync(mergedFeaturesPath, "utf8"));
+      const mergedFeatures = readJsonFile(mergedFeaturesPath);
       const target = mergedFeatures.find((feature) => feature.id === id);
       if (awaitingHuman) {
         target.passes = false;
