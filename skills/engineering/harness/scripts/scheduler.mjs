@@ -248,14 +248,21 @@ async function main() {
     const saved = priorStatus?.features?.[feature.id];
     const local = integrationById.get(feature.id);
     let initial = "pending";
-    // Only integration-branch passes counts as merged (not main checkout or status alone).
+    let unparked = false;
     if (local?.passes === true) initial = "merged";
     else if (saved?.state === "awaiting_human" || awaitingFromState.has(feature.id)) initial = "awaiting_human";
-    else if (saved?.state === "parked") initial = "parked";
+    else if (saved?.state === "parked") {
+      initial = "pending";
+      unparked = true;
+    }
     state.set(feature.id, initial);
-    failures.set(feature.id, Number(saved?.failures) || 0);
-    if (initial !== "pending") {
-      event("feature_state", feature.id, { state: initial, resumed: true });
+    failures.set(feature.id, unparked ? 0 : (Number(saved?.failures) || 0));
+    if (initial !== "pending" || unparked) {
+      event("feature_state", feature.id, {
+        state: initial,
+        resumed: true,
+        ...(unparked ? { unparked: true } : {}),
+      });
     }
   }
 

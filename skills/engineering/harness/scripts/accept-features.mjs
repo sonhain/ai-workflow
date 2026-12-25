@@ -2,7 +2,6 @@
 /**
  * Human acceptance: set passes:true for selected feature ids and commit.
  * Refuse when invoked inside a harness worker / generator environment.
- * Parallel runs: commit on the integration worktree (not the main checkout).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
