@@ -90,14 +90,19 @@ Load `.harness.env` from the project root. Allowed keys only:
 `HARNESS_APP_URL`, `HARNESS_UI`, `HARNESS_USAGE_REGEX`, `HARNESS_AUTO`,
 `HARNESS_AGENT`, `HARNESS_BASH`, `HARNESS_WORKERS`,
 `HARNESS_FEATURE_MAX_FAILS`, `HARNESS_FEATURE_MAX_LOOPS`,
-`HARNESS_MERGE_VERIFY_CMD`, `HARNESS_REUSE_NODE_MODULES`.
+`HARNESS_MERGE_VERIFY_CMD`, `HARNESS_REUSE_NODE_MODULES`,
+`HARNESS_HEARTBEAT_SEC`, `HARNESS_EVALUATE_FIRST`.
 
 Parallel contracts use 2 workers by default (maximum 4), park a feature
 after 2 failures, and allow 3 rounds per feature. The merge check defaults to
 `HARNESS_CHECK_CMD`. Set `HARNESS_REUSE_NODE_MODULES=1` to copy dependency
-data only when lockfiles match. The parallel scheduler runs only when every
-feature declares `depends_on` and `files`; `--status` reads feature, worker,
-state, and duration from `.harness/runs/<task>/events.jsonl`.
+data only when lockfiles match. `HARNESS_HEARTBEAT_SEC` defaults to 300
+(5 minutes) for the periodic `[HH:MM] feature · phase · elapsed · worker N`
+line; state changes (`feature_state`, merge, parked) still print immediately.
+Parallel workers set `HARNESS_EVALUATE_FIRST=1` so automated tiers run before
+the generator (set `0` to disable). The parallel scheduler runs only when
+every feature declares `depends_on` and `files`; `--status` reads feature,
+worker, state, and duration from `.harness/runs/<task>/events.jsonl`.
 
 If `.harness.env` is missing, create it from
 [templates/harness.env.example](templates/harness.env.example), ensure
@@ -151,11 +156,22 @@ It never skips Gate 1 or Gate 2. When `HARNESS_UI=1`, the evaluator
 prompt is `evaluator-ui.md`.
 
 The helper sources only the allowed keys, runs `harness.sh`, and on exit
-2 or 3 performs at most one automatic retry on a new worktree. Exit 1
-and exit 4 are not retried. Exit 4 means `STOPPED: time budget`. It
-prints a summary: final exit code, worktree path(s), branch(es),
-still-failing feature ids, the latest `EVAL FAIL` / `EVAL TIMEOUT`
-reasons, and the harness log summary.
+2 or 3 performs at most one automatic retry. Parallel runs resume from the
+previous integration branch (`--resume-from` / `HARNESS_RESUME_FROM`) and
+skip `merged` / `awaiting_human` features via committed `.harness/status.json`.
+Exit 1 and exit 4 are not retried. Exit 4 means `STOPPED: time budget`.
+After automated work, `docs/specs/<task>.acceptance.md` lists `MANUAL:`
+steps for `awaiting_human` features. A human marks them done with:
+
+```bash
+bash <skill-dir>/scripts/run-l-harness.sh --accept <id,id> <task>
+```
+
+`--accept` refuses to run inside a worker/generator environment.
+
+The helper prints a summary: final exit code, worktree path(s), branch(es),
+still-failing feature ids, the latest `EVAL FAIL` / `EVAL TIMEOUT` reasons,
+and the harness log summary.
 
 ### 6. After the helper
 

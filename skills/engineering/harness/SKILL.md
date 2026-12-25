@@ -38,6 +38,8 @@ on every feature; optional positive `priority` orders ready work. Missing
 scheduling fields retain the original sequential loop. Passing workers are
 merged serially into a review branch and each merge runs
 `HARNESS_MERGE_VERIFY_CMD` or `HARNESS_CHECK_CMD`.
+`HARNESS_HEARTBEAT_SEC` (default 300) controls the periodic progress line;
+feature/merge/parked state changes still print immediately.
 Optional `ui_steps` is an array of `{action, ...}` objects for the UI
 evaluator. The contract file must be a top-level JSON array.
 

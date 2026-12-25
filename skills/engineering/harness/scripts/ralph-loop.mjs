@@ -248,7 +248,7 @@ async function runAgent(round) {
     promptEnv = loadPromptEnv("generator", { task, featureId: FEATURE_ID, targetDir: TARGET_DIR });
     if (FEATURE_ID) {
       const feature = readFeatures().find((item) => item.id === FEATURE_ID);
-      promptEnv.HARNESS_PROMPT += `\n\nImplement only feature ${FEATURE_ID}: ${JSON.stringify(feature)}. Run focused tests for its changed files; the evaluator runs the full project check.\n`;
+      promptEnv.HARNESS_PROMPT += `\n\nImplement only feature ${FEATURE_ID}: ${JSON.stringify(feature)}. Run focused tests for its changed files; a separate grading step runs the full project check afterward.\n`;
     }
   } catch (error) {
     fail(error.message);
@@ -361,9 +361,37 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
     finish(4, "STOPPED: time budget");
   }
 
+  // Evaluate-first: skip the generator when automated tiers already pass.
+  // Enabled for worker/resume runs via HARNESS_EVALUATE_FIRST=1 (scheduler sets
+  // this on resume and for parallel workers). Gated so legacy fixtures that
+  // stub EVAL_CMD as unconditional PASS keep exercising the generator path.
+  if (
+    EVAL_CMD &&
+    FEATURE_ID &&
+    process.env.HARNESS_EVALUATE_FIRST === "1" &&
+    firstFailingFeature()
+  ) {
+    await evaluateFirstFailingFeature(0);
+    if (verifyContract()) {
+      finish(0, "DONE: evaluate-first marked features passing");
+    }
+    if (!firstFailingFeature() && awaitingHumanIds.size > 0) {
+      finish(
+        0,
+        `DONE: evaluate-first left ${awaitingHumanIds.size} awaiting_human`,
+      );
+    }
+    if (!firstFailingFeature()) {
+      finish(0, "DONE: evaluate-first marked features passing");
+    }
+  }
+
   const beforeHash = gitHead();
   const passesBefore = EVAL_CMD ? passesById(readFeatures()) : null;
   const featureId = firstFailingFeature()?.id ?? null;
+  if (!featureId) {
+    finish(0, `DONE: no failing features at round ${round}`);
+  }
   const agentResult = await runAgent(round);
 
   if (agentResult.timedOut) {

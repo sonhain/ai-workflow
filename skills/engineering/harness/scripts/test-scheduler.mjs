@@ -24,7 +24,11 @@ function fixture(features, verifyCode = "process.exit(0)") {
     const id=process.env.FEATURE_ID; await new Promise(r=>setTimeout(r,700)); mkdirSync('out',{recursive:true});
     writeFileSync('out/'+id+'.txt',id); spawnSync('git',['add','out'],{stdio:'inherit'});
     const result=spawnSync('git',['commit','-m','implement '+id],{stdio:'inherit'}); process.exit(result.status);`);
-  writeFileSync(join(root, "fake-eval.mjs"), `console.log(JSON.stringify({verdict:'PASS',reason:'fake evaluator passed'}))`);
+  writeFileSync(join(root, "fake-eval.mjs"), `import {existsSync} from 'node:fs';
+    const id=process.env.FEATURE_ID;
+    console.log(JSON.stringify(existsSync('out/'+id+'.txt')
+      ? {verdict:'PASS',reason:'fake evaluator passed'}
+      : {verdict:'FAIL',reason:'missing output'}));`);
   git("add", "."); git("commit", "-m", "fixture");
 }
 function run() {

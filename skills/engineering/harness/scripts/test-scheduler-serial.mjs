@@ -23,7 +23,10 @@ try {
   writeFileSync(join(root, "fake-agent.mjs"), `import {spawnSync} from 'node:child_process'; import {mkdirSync,writeFileSync} from 'node:fs';
     const id=process.env.FEATURE_ID; mkdirSync('out',{recursive:true}); writeFileSync('out/'+id+'.txt',id);
     spawnSync('git',['add','out'],{stdio:'inherit'}); process.exit(spawnSync('git',['commit','-m',id],{stdio:'inherit'}).status);`);
-  writeFileSync(join(root, "fake-eval.mjs"), "console.log(JSON.stringify({verdict:'PASS',reason:'ok'}))");
+  writeFileSync(join(root, "fake-eval.mjs"), `import {existsSync} from 'node:fs';
+    const id=process.env.FEATURE_ID;
+    console.log(JSON.stringify(existsSync('out/'+id+'.txt')
+      ? {verdict:'PASS',reason:'ok'} : {verdict:'FAIL',reason:'missing'}));`);
   git("add", "."); git("commit", "-m", "fixture");
   const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8", timeout: 120000,
     env: { ...process.env, TARGET_DIR: root, TASK: "demo", HARNESS_WORKERS: "1", MAX_LOOPS: "4",

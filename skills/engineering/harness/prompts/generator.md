@@ -5,8 +5,8 @@ Read `docs/specs/<task>.state.md`, `docs/specs/<task>.features.json`,
 exist. The task slug is in the `TASK` environment variable. Pick the FIRST
 feature whose `passes` value is false. If `FEATURE_ID` is set, implement
 only that ID, regardless of its position in the file. Implement only that feature.
-Run tests related to its changed files before committing; the evaluator runs
-the full project check.
+Run tests related to its changed files before committing; a separate grading
+step runs the full project check afterward.
 
 Follow the `/implement` discipline:
 

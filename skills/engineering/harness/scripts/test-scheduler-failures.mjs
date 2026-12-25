@@ -24,7 +24,11 @@ function scenario(name, features, agentBody, verifyBody, expectedExit) {
       const id=process.env.FEATURE_ID; mkdirSync('out',{recursive:true}); ${agentBody}
       const result=spawnSync('git',['add','.'],{stdio:'inherit'}); if(result.status) process.exit(result.status);
       process.exit(spawnSync('git',['commit','-m','implement '+id],{stdio:'inherit'}).status);`);
-    writeFileSync(join(root, "fake-eval.mjs"), `console.log(JSON.stringify({verdict:'PASS',reason:'fake evaluator passed'}))`);
+    writeFileSync(join(root, "fake-eval.mjs"), `import {existsSync} from 'node:fs';
+      const id=process.env.FEATURE_ID;
+      console.log(JSON.stringify(existsSync('out/'+id+'.txt')
+        ? {verdict:'PASS',reason:'fake evaluator passed'}
+        : {verdict:'FAIL',reason:'missing output'}));`);
     git("add", "."); git("commit", "-m", "fixture");
     const result = spawnSync(process.execPath, [scheduler], {
       cwd: root, encoding: "utf8", timeout: 120000,
@@ -62,7 +66,7 @@ assert.equal(rollback.hasA, true);
 assert.equal(rollback.hasB, false);
 
 const conflict = scenario("conflict", [feature("A"), feature("B")],
-  "if(id==='B') await new Promise(r=>setTimeout(r,200)); writeFileSync('shared.txt',id); writeFileSync('out/'+id+'.txt',id);",
+  "if(id==='B') await new Promise(r=>setTimeout(r,1500)); writeFileSync('shared.txt',id); writeFileSync('out/'+id+'.txt',id);",
   "process.exit(0)", 0);
 assert.ok(conflict.events.some((x) => x.type === "merge_end" && x.feature === "B" && !x.ok));
 assert.ok(conflict.events.some((x) => x.type === "merge_end" && x.feature === "B" && x.ok));

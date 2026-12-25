@@ -1,15 +1,10 @@
 # State: parallel-harness
 
-- Phase: implementation drafted; automated verification is partial; Gate 2 not reached.
+- Phase: implementation complete on `harness/parallel-harness`; Gate 2 is human review of the PR into `uat`.
 - Branch: `harness/parallel-harness`.
-- Baseline: `p3-gui-verify.harness-log.jsonl` unavailable in this workspace; setup, agent, evaluation, feature, and token totals are unmeasured.
-- Codex CLI 0.163.0 rejected the old `--ask-for-approval` option; helper and skill docs now use `--sandbox read-only`.
-- Doctor still fails because nested Codex cannot launch its shell runtime (`registered Core launch requires an installed app`). No generator/evaluator loop has run.
-- `make verify` is unavailable because `make` is not on PATH. The l-harness helper test stops before assertions because Git Bash cannot create a symlink in `/tmp`.
-- F1–F6 code is present. New fake-agent tests pass for concurrency, dependency order, file exclusion, merge conflict retry, rollback, parked failures, and `HARNESS_WORKERS=1`. `passes` remains false because the independent harness evaluator has not run.
-- `python scripts/check-skills.py`, existing Ralph/evaluator tests, installer smoke tests, and `scripts/check-test-integrity.sh --base uat` pass.
-- Full `make verify` is blocked by missing `make`. Existing Git Bash tests fail on temporary symlink/worktree behavior, and nested Codex shell launch is blocked by policy.
-- Next: restore Codex headless shell launch, Git Bash symlink/worktree support, and `make`; run the doctor, harness, and `make verify` before independent review and Gate 2.
+- Baseline: `p3-gui-verify.harness-log.jsonl` unavailable here; `measure-log.mjs` reports UNAVAILABLE and prints `ROUND_TIMEOUT_SEC` guidance from agent p90 when a log exists.
+- Delivered: `depends_on`/`files`/`priority` contract + cycle checks; scheduler with workers, merge queue, parked failures, exit codes; `.harness/status.json` persistence + `--resume-from`; evaluate-first when `FEATURE_ID` is set; `HARNESS_REUSE_NODE_MODULES`; focused generator prompt; heartbeat via `HARNESS_HEARTBEAT_SEC` (default 300s) with immediate state-change lines; `--status` / events.jsonl; `--accept` + `acceptance.md`; config allowlist/template/SKILL docs; fake-agent tests wired into `make verify` and Windows CI.
+- Next: human Gate 2 on the PR (`base: uat`); optional comparable `p3-gui-verify` rerun when its log is available.
 
 | Metric | Before | Target | After |
 | --- | --- | --- | --- |

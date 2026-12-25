@@ -19,6 +19,7 @@ try {
   assert.match(result.stdout, /phase setup: 1.0m 25%/);
   assert.match(result.stdout, /feature F1: 3.0m/);
   assert.match(result.stdout, /tokens: 5/);
+  assert.match(result.stdout, /ROUND_TIMEOUT_SEC suggestion \(p90 x 1.5\): 180/);
   assert.match(spawnSync(process.execPath, [script, join(dir, "missing")], { encoding: "utf8" }).stdout, /UNAVAILABLE/);
   console.log("measure log: OK");
 } finally {

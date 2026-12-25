@@ -69,6 +69,7 @@ runtime_files=(
 	verify-contract.mjs
 	scheduler.mjs
 	scheduler-status.mjs
+	accept-features.mjs
 	measure-log.mjs
 	run-with-timeout.mjs
 	harness-log.mjs

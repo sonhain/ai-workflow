@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED HARNESS_DOCTOR_TIMEOUT_SEC HARNESS_WORKERS HARNESS_FEATURE_MAX_FAILS HARNESS_FEATURE_MAX_LOOPS HARNESS_MERGE_VERIFY_CMD HARNESS_REUSE_NODE_MODULES "
+ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED HARNESS_DOCTOR_TIMEOUT_SEC HARNESS_WORKERS HARNESS_FEATURE_MAX_FAILS HARNESS_FEATURE_MAX_LOOPS HARNESS_MERGE_VERIFY_CMD HARNESS_REUSE_NODE_MODULES HARNESS_HEARTBEAT_SEC HARNESS_EVALUATE_FIRST "
 REQUIRED_KEYS="AGENT_CMD EVAL_CMD"
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -26,6 +26,8 @@ to_native_path() {
 usage() {
 	echo "ERROR: usage: run-l-harness.sh <task> [--auto] [--agent agy|claude|codex|cursor] [--allow-mixed-agents] [--resume-from <branch>]"
 	echo "ERROR: usage: run-l-harness.sh --status <task>"
+	echo "ERROR: usage: run-l-harness.sh --accept <id,id> --task <task>"
+	echo "ERROR: usage: run-l-harness.sh --accept <id,id> <task>"
 	echo "ERROR: usage: run-l-harness.sh --doctor [task] [--agent agy|claude|codex|cursor]"
 	exit 1
 }
@@ -33,6 +35,8 @@ usage() {
 auto_flag=0
 status_mode=0
 doctor_mode=0
+accept_mode=0
+accept_ids=""
 allow_mixed=0
 flag_agent=""
 resume_from=""
@@ -47,6 +51,17 @@ while [[ $# -gt 0 ]]; do
 		--status)
 			status_mode=1
 			shift
+			;;
+		--accept)
+			accept_mode=1
+			[[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: --accept requires comma-separated feature ids"; exit 1; }
+			accept_ids="$2"
+			shift 2
+			;;
+		--task)
+			[[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: --task requires a task slug"; exit 1; }
+			task="$2"
+			shift 2
 			;;
 		--doctor)
 			doctor_mode=1
@@ -202,6 +217,21 @@ print_status() {
 if [[ "$status_mode" -eq 1 ]]; then
 	print_status
 	exit 0
+fi
+
+if [[ "$accept_mode" -eq 1 ]]; then
+	if [[ -z "$task" ]]; then
+		echo "ERROR: --accept requires a task slug"
+		exit 1
+	fi
+	if ! harness_scripts="$(find_harness)"; then
+		echo "ERROR: cannot find harness scripts for --accept"
+		exit 1
+	fi
+	export TASK="$task"
+	export TARGET_DIR="$repo_root"
+	node "$(to_native_path "${harness_scripts}/accept-features.mjs")" "$accept_ids"
+	exit $?
 fi
 
 doctor_line() {
@@ -470,6 +500,8 @@ load_harness_env() {
 	HARNESS_FEATURE_MAX_LOOPS=""
 	HARNESS_MERGE_VERIFY_CMD=""
 	HARNESS_REUSE_NODE_MODULES=""
+	HARNESS_HEARTBEAT_SEC=""
+	HARNESS_EVALUATE_FIRST=""
 
 	while IFS= read -r line || [[ -n "$line" ]]; do
 		lineno=$((lineno + 1))
@@ -615,6 +647,7 @@ require_positive SETUP_TIMEOUT_SEC "$SETUP_TIMEOUT_SEC"
 require_positive HARNESS_WORKERS "$HARNESS_WORKERS"
 require_positive HARNESS_FEATURE_MAX_FAILS "$HARNESS_FEATURE_MAX_FAILS"
 require_positive HARNESS_FEATURE_MAX_LOOPS "$HARNESS_FEATURE_MAX_LOOPS"
+require_positive HARNESS_HEARTBEAT_SEC "$HARNESS_HEARTBEAT_SEC"
 if [[ -n "$HARNESS_WORKERS" && "$HARNESS_WORKERS" -gt 4 ]]; then
 	echo "ERROR: HARNESS_WORKERS must be at most 4"
 	exit 1
@@ -682,7 +715,11 @@ fi
 if [[ -n "$HARNESS_STRIP_NESTED" ]]; then
 	export HARNESS_STRIP_NESTED
 fi
-export HARNESS_WORKERS HARNESS_FEATURE_MAX_FAILS HARNESS_FEATURE_MAX_LOOPS HARNESS_MERGE_VERIFY_CMD HARNESS_REUSE_NODE_MODULES
+if [[ -n "$HARNESS_EVALUATE_FIRST" && "$HARNESS_EVALUATE_FIRST" != "0" && "$HARNESS_EVALUATE_FIRST" != "1" ]]; then
+	echo "ERROR: HARNESS_EVALUATE_FIRST must be 0 or 1"
+	exit 1
+fi
+export HARNESS_WORKERS HARNESS_FEATURE_MAX_FAILS HARNESS_FEATURE_MAX_LOOPS HARNESS_MERGE_VERIFY_CMD HARNESS_REUSE_NODE_MODULES HARNESS_HEARTBEAT_SEC HARNESS_EVALUATE_FIRST
 if harness_skill="$(find_harness_skill)"; then
 	export HARNESS_SKILL_DIR="$harness_skill"
 fi
