@@ -20,6 +20,7 @@ const TARGET_DIR = process.env.TARGET_DIR ?? process.cwd();
 const TASK = process.env.TASK;
 const AGENT_CMD = process.env.AGENT_CMD;
 const EVAL_CMD = process.env.EVAL_CMD;
+const FEATURE_ID = process.env.FEATURE_ID;
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const verifierPath = join(scriptDir, "verify-contract.mjs");
@@ -103,6 +104,11 @@ function loadAwaitingHumanFromState() {
 }
 
 function firstFailingFeature() {
+  if (FEATURE_ID) {
+    const feature = readFeatures().find((item) => item.id === FEATURE_ID);
+    if (!feature) fail(`unknown FEATURE_ID: ${FEATURE_ID}`);
+    return feature.passes === false && !awaitingHumanIds.has(feature.id) ? feature : null;
+  }
   return (
     readFeatures().find(
       (feature) => feature.passes === false && !awaitingHumanIds.has(feature.id),
@@ -239,7 +245,11 @@ function budgetExceeded() {
 async function runAgent(round) {
   let promptEnv;
   try {
-    promptEnv = loadPromptEnv("generator", { task, targetDir: TARGET_DIR });
+    promptEnv = loadPromptEnv("generator", { task, featureId: FEATURE_ID, targetDir: TARGET_DIR });
+    if (FEATURE_ID) {
+      const feature = readFeatures().find((item) => item.id === FEATURE_ID);
+      promptEnv.HARNESS_PROMPT += `\n\nImplement only feature ${FEATURE_ID}: ${JSON.stringify(feature)}. Run focused tests for its changed files; the evaluator runs the full project check.\n`;
+    }
   } catch (error) {
     fail(error.message);
   }
@@ -336,7 +346,7 @@ process.env.HARNESS_SKILL_DIR = skillDir;
 
 loadAwaitingHumanFromState();
 
-if (verifyContract()) {
+if (verifyContract() || (FEATURE_ID && !firstFailingFeature())) {
   finish(0, "DONE: all features passing");
 }
 
@@ -414,7 +424,7 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
     await evaluateFirstFailingFeature(round);
   }
 
-  if (verifyContract()) {
+  if (verifyContract() || (FEATURE_ID && !firstFailingFeature())) {
     finish(0, `DONE: all features passing at round ${round}`);
   }
 

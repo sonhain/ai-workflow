@@ -67,6 +67,9 @@ runtime_files=(
 	ralph-loop.mjs
 	evaluate-feature.mjs
 	verify-contract.mjs
+	scheduler.mjs
+	scheduler-status.mjs
+	measure-log.mjs
 	run-with-timeout.mjs
 	harness-log.mjs
 	harness-prompt.mjs

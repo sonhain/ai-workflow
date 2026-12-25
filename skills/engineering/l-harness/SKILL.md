@@ -73,7 +73,9 @@ re-run the checker. Do not ask for approval until it prints `OK:`.
 
 **Stop.** Show a summary table of `docs/specs/<task>.features.json`
 (`id`, `description`, `steps`, `passes`). Ask the human to approve or
-edit. Never proceed without explicit approval.
+edit. Never proceed without explicit approval. For contracts with
+`depends_on` and `files`, also show a Mermaid dependency graph and a
+"can run alongside" column based on disjoint file globs.
 
 After approval, commit the contract files `docs/specs/<task>.*` on a work
 branch.
@@ -86,7 +88,16 @@ Load `.harness.env` from the project root. Allowed keys only:
 `ROUND_TIMEOUT_SEC`, `EVAL_TIMEOUT_SEC`, `MAX_TOTAL_MIN`,
 `SETUP_TIMEOUT_SEC`, `HARNESS_SETUP_CMD`, `HARNESS_APP_CMD`,
 `HARNESS_APP_URL`, `HARNESS_UI`, `HARNESS_USAGE_REGEX`, `HARNESS_AUTO`,
-`HARNESS_AGENT`, `HARNESS_BASH`
+`HARNESS_AGENT`, `HARNESS_BASH`, `HARNESS_WORKERS`,
+`HARNESS_FEATURE_MAX_FAILS`, `HARNESS_FEATURE_MAX_LOOPS`,
+`HARNESS_MERGE_VERIFY_CMD`, `HARNESS_REUSE_NODE_MODULES`.
+
+Parallel contracts use 2 workers by default (maximum 4), park a feature
+after 2 failures, and allow 3 rounds per feature. The merge check defaults to
+`HARNESS_CHECK_CMD`. Set `HARNESS_REUSE_NODE_MODULES=1` to copy dependency
+data only when lockfiles match. The parallel scheduler runs only when every
+feature declares `depends_on` and `files`; `--status` reads feature, worker,
+state, and duration from `.harness/runs/<task>/events.jsonl`.
 
 If `.harness.env` is missing, create it from
 [templates/harness.env.example](templates/harness.env.example), ensure

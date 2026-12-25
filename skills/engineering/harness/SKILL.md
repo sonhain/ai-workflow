@@ -33,6 +33,11 @@ step.
 4. The human approved the plan.
 
 Feature objects keep `id`, `description`, `steps`, and `passes`.
+Optional `depends_on` and `files` enable parallel scheduling when declared
+on every feature; optional positive `priority` orders ready work. Missing
+scheduling fields retain the original sequential loop. Passing workers are
+merged serially into a review branch and each merge runs
+`HARNESS_MERGE_VERIFY_CMD` or `HARNESS_CHECK_CMD`.
 Optional `ui_steps` is an array of `{action, ...}` objects for the UI
 evaluator. The contract file must be a top-level JSON array.
 

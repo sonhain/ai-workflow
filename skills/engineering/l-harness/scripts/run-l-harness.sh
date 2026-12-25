@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED HARNESS_DOCTOR_TIMEOUT_SEC "
+ALLOWED_KEYS=" AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED HARNESS_DOCTOR_TIMEOUT_SEC HARNESS_WORKERS HARNESS_FEATURE_MAX_FAILS HARNESS_FEATURE_MAX_LOOPS HARNESS_MERGE_VERIFY_CMD HARNESS_REUSE_NODE_MODULES "
 REQUIRED_KEYS="AGENT_CMD EVAL_CMD"
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -143,6 +143,11 @@ newest_worktree() {
 
 print_status() {
 	local worktree log_file features_file last_line round feature
+	if [[ -d "${repo_root}/.harness/runs/${task}" ]] && command -v node >/dev/null 2>&1; then
+		if node "$(to_native_path "$(find_harness)/scheduler-status.mjs")" "$(to_native_path "$repo_root")" "$task"; then
+			return 0
+		fi
+	fi
 	worktree="$(newest_worktree)"
 	if [[ -z "$worktree" ]]; then
 		echo "ERROR: no harness worktree found for ${task}"
@@ -460,6 +465,11 @@ load_harness_env() {
 	HARNESS_BASH=""
 	HARNESS_STRIP_NESTED=""
 	HARNESS_DOCTOR_TIMEOUT_SEC=""
+	HARNESS_WORKERS=""
+	HARNESS_FEATURE_MAX_FAILS=""
+	HARNESS_FEATURE_MAX_LOOPS=""
+	HARNESS_MERGE_VERIFY_CMD=""
+	HARNESS_REUSE_NODE_MODULES=""
 
 	while IFS= read -r line || [[ -n "$line" ]]; do
 		lineno=$((lineno + 1))
@@ -478,7 +488,7 @@ load_harness_env() {
 		key="${BASH_REMATCH[1]}"
 		value="${BASH_REMATCH[2]}"
 		if [[ "$ALLOWED_KEYS" != *" ${key} "* ]]; then
-			echo "ERROR: disallowed key ${key} in .harness.env (allowed: AGENT_CMD EVAL_CMD HARNESS_CHECK_CMD MAX_LOOPS MAX_STUCK ROUND_TIMEOUT_SEC EVAL_TIMEOUT_SEC MAX_TOTAL_MIN SETUP_TIMEOUT_SEC HARNESS_SETUP_CMD HARNESS_APP_CMD HARNESS_APP_URL HARNESS_UI HARNESS_USAGE_REGEX HARNESS_AUTO HARNESS_AGENT HARNESS_BASH HARNESS_STRIP_NESTED HARNESS_DOCTOR_TIMEOUT_SEC)"
+			echo "ERROR: disallowed key ${key} in .harness.env (allowed: ${ALLOWED_KEYS})"
 			exit 1
 		fi
 		if [[ "$value" == *'$('* || "$value" == *'`'* ]]; then
@@ -602,6 +612,13 @@ require_positive ROUND_TIMEOUT_SEC "$ROUND_TIMEOUT_SEC"
 require_positive EVAL_TIMEOUT_SEC "$EVAL_TIMEOUT_SEC"
 require_positive MAX_TOTAL_MIN "$MAX_TOTAL_MIN"
 require_positive SETUP_TIMEOUT_SEC "$SETUP_TIMEOUT_SEC"
+require_positive HARNESS_WORKERS "$HARNESS_WORKERS"
+require_positive HARNESS_FEATURE_MAX_FAILS "$HARNESS_FEATURE_MAX_FAILS"
+require_positive HARNESS_FEATURE_MAX_LOOPS "$HARNESS_FEATURE_MAX_LOOPS"
+if [[ -n "$HARNESS_WORKERS" && "$HARNESS_WORKERS" -gt 4 ]]; then
+	echo "ERROR: HARNESS_WORKERS must be at most 4"
+	exit 1
+fi
 
 if [[ -n "$HARNESS_UI" && "$HARNESS_UI" != "0" && "$HARNESS_UI" != "1" ]]; then
 	echo "ERROR: HARNESS_UI must be 0 or 1"
@@ -665,6 +682,7 @@ fi
 if [[ -n "$HARNESS_STRIP_NESTED" ]]; then
 	export HARNESS_STRIP_NESTED
 fi
+export HARNESS_WORKERS HARNESS_FEATURE_MAX_FAILS HARNESS_FEATURE_MAX_LOOPS HARNESS_MERGE_VERIFY_CMD HARNESS_REUSE_NODE_MODULES
 if harness_skill="$(find_harness_skill)"; then
 	export HARNESS_SKILL_DIR="$harness_skill"
 fi

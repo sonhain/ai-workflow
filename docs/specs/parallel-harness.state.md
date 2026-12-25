@@ -1,12 +1,15 @@
 # State: parallel-harness
 
-- Phase: Gate 1 approved; harness doctor blocked before first generator round.
+- Phase: implementation drafted; automated verification is partial; Gate 2 not reached.
 - Branch: `harness/parallel-harness`.
 - Baseline: `p3-gui-verify.harness-log.jsonl` unavailable in this workspace; setup, agent, evaluation, feature, and token totals are unmeasured.
 - Codex CLI 0.163.0 rejected the old `--ask-for-approval` option; helper and skill docs now use `--sandbox read-only`.
 - Doctor still fails because nested Codex cannot launch its shell runtime (`registered Core launch requires an installed app`). No generator/evaluator loop has run.
 - `make verify` is unavailable because `make` is not on PATH. The l-harness helper test stops before assertions because Git Bash cannot create a symlink in `/tmp`.
-- Next: repair the Codex shell runtime and Git Bash symlink capability, make `make` available, then run `bash skills/engineering/l-harness/scripts/run-l-harness.sh --doctor parallel-harness --agent codex` and the approved harness command.
+- F1–F6 code is present. New fake-agent tests pass for concurrency, dependency order, file exclusion, merge conflict retry, rollback, and parked failures. `passes` remains false because the independent harness evaluator has not run.
+- `python scripts/check-skills.py`, existing Ralph/evaluator tests, installer smoke tests, and `scripts/check-test-integrity.sh --base uat` pass.
+- Full `make verify` is blocked by missing `make`. Existing Git Bash tests fail on temporary symlink/worktree behavior, and nested Codex shell launch is blocked by policy.
+- Next: restore Codex headless shell launch, Git Bash symlink/worktree support, and `make`; run the doctor, harness, and `make verify` before independent review and Gate 2.
 
 | Metric | Before | Target | After |
 | --- | --- | --- | --- |

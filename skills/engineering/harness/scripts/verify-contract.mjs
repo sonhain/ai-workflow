@@ -76,6 +76,16 @@ for (let index = 0; index < data.length; index += 1) {
   }
   seenIds.add(item.id);
 
+  if (item.depends_on !== undefined && (!Array.isArray(item.depends_on) || item.depends_on.some((id) => !isNonEmptyString(id)))) {
+    fail(`${label} depends_on must be an array of non-empty strings`);
+  }
+  if (item.files !== undefined && (!Array.isArray(item.files) || item.files.length === 0 || item.files.some((path) => !isNonEmptyString(path)))) {
+    fail(`${label} files must be a non-empty array of non-empty strings`);
+  }
+  if (item.priority !== undefined && (!Number.isInteger(item.priority) || item.priority < 1)) {
+    fail(`${label} priority must be a positive integer`);
+  }
+
   if (!isNonEmptyString(item.description)) {
     fail(`${label} description must be a non-empty string`);
   }
@@ -173,6 +183,27 @@ for (let index = 0; index < data.length; index += 1) {
     passingCount += 1;
   }
 }
+
+const byId = new Map(data.map((item) => [item.id, item]));
+const visiting = new Set();
+const visited = new Set();
+function visit(id) {
+  if (visiting.has(id)) fail(`dependency cycle at ${id}`);
+  if (visited.has(id)) return;
+  visiting.add(id);
+  const item = byId.get(id);
+  const index = data.indexOf(item);
+  const dependencies = item.depends_on === undefined || item.files === undefined
+    ? (index > 0 ? [data[index - 1].id] : [])
+    : item.depends_on;
+  for (const dependency of dependencies) {
+    if (!byId.has(dependency)) fail(`${id} depends_on unknown id: ${dependency}`);
+    visit(dependency);
+  }
+  visiting.delete(id);
+  visited.add(id);
+}
+for (const item of data) visit(item.id);
 
 console.log(`OK: ${passingCount}/${data.length} features passing`);
 process.exit(0);
