@@ -99,12 +99,16 @@ if (id === "A" && existsSync("out/A.txt")) {
   const firstAgents = readFileSync(join(integration, "agent-runs.log"), "utf8").trim().split(/\n/);
   assert.deepEqual(firstAgents.sort(), ["A", "B"]);
 
-  // Drop first worktree registration so resume can re-attach the branch.
-  spawnSync("git", ["worktree", "remove", "--force", integration], { cwd: root, encoding: "utf8" });
+  // Resume must work while the previous integration worktree is still registered
+  // (run-l-harness auto-retry leaves it in place).
+  assert.ok(existsSync(integration), "prior integration worktree must still exist");
+  const listed = spawnSync("git", ["worktree", "list"], { cwd: root, encoding: "utf8" });
+  assert.match(listed.stdout, new RegExp(branch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 
   const second = run({ HARNESS_RESUME_FROM: branch });
   assert.equal(second.status, 0, `${second.stdout}\n${second.stderr}`);
   const secondIntegration = second.stdout.match(/^worktree: (.+)$/m)?.[1]?.trim();
+  assert.equal(secondIntegration, integration, "resume should reuse the existing integration worktree");
   const resumedStatus = JSON.parse(readFileSync(join(secondIntegration, ".harness", "status.json"), "utf8"));
   assert.equal(resumedStatus.features.A.state, "awaiting_human");
   assert.equal(resumedStatus.features.B.state, "merged");

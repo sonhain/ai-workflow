@@ -84,6 +84,31 @@ function loadAwaitingFromState(integrationPath) {
   return ids;
 }
 
+function worktreePathForBranch(cwd, branch) {
+  const listed = spawnSync("git", ["worktree", "list", "--porcelain"], { cwd, encoding: "utf8" });
+  if (listed.status !== 0) return null;
+  let current = null;
+  let match = null;
+  for (const line of listed.stdout.split(/\r?\n/)) {
+    if (line.startsWith("worktree ")) current = line.slice("worktree ".length);
+    else if (line.startsWith("branch ") && current) {
+      const ref = line.slice("branch ".length);
+      if (ref === `refs/heads/${branch}` || ref === branch) match = current;
+    } else if (line === "") current = null;
+  }
+  return match;
+}
+
+function attachIntegrationWorktree(cwd, path, branch) {
+  const existing = worktreePathForBranch(cwd, branch);
+  if (existing) {
+    if (existsSync(existing)) return existing;
+    spawnSync("git", ["worktree", "prune"], { cwd, encoding: "utf8" });
+  }
+  git(cwd, "worktree", "add", path, branch);
+  return path;
+}
+
 function readStatusFile(integrationPath) {
   const path = join(integrationPath, STATUS_REL);
   if (!existsSync(path)) return null;
@@ -159,7 +184,7 @@ async function main() {
       console.log(`[${clockLabel()}] ${label} · ${type}${detail ? ` · ${detail}` : ""}`);
     }
   };
-  const integration = join(root, ".worktrees", runId, "integration");
+  let integration = join(root, ".worktrees", runId, "integration");
   mkdirSync(dirname(integration), { recursive: true });
 
   let integrationBranch;
@@ -167,7 +192,7 @@ async function main() {
     const exists = spawnSync("git", ["rev-parse", "--verify", resumeFrom], { cwd: root, encoding: "utf8" });
     if (exists.status !== 0) throw new Error(`HARNESS_RESUME_FROM branch not found: ${resumeFrom}`);
     integrationBranch = resumeFrom;
-    git(root, "worktree", "add", integration, resumeFrom);
+    integration = attachIntegrationWorktree(root, integration, resumeFrom);
   } else {
     integrationBranch = `harness/${task}-${runId.slice(-15)}`;
     git(root, "worktree", "add", "-b", integrationBranch, integration, "HEAD");
