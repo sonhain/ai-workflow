@@ -118,6 +118,15 @@ fi
 
 cd "$repo_root"
 
+# Restore Git/node on Windows when PATH was stripped (no-make tests).
+if [[ -f "${skill_dir}/../harness/scripts/path-normalize.sh" ]]; then
+	# shellcheck source=/dev/null
+	source "${skill_dir}/../harness/scripts/path-normalize.sh"
+elif [[ -f "${repo_root}/scripts/harness/path-normalize.sh" ]]; then
+	# shellcheck source=/dev/null
+	source "${repo_root}/scripts/harness/path-normalize.sh"
+fi
+
 find_harness() {
 	local sibling="${skill_dir}/../harness/scripts/harness.sh"
 	local vendored="${repo_root}/scripts/harness/harness.sh"
