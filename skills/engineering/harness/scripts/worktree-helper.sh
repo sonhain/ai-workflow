@@ -42,7 +42,7 @@ main_root() {
 	if ! is_absolute_path "$git_common"; then
 		git_common="$(pwd)/$git_common"
 	fi
-	( cd "$(dirname "$git_common")" && pwd )
+	prefer_logical_path "$(cd "$(dirname "$git_common")" && pwd)"
 }
 
 if [[ $# -eq 0 || "$1" == "-h" || "$1" == "--help" || "$1" == "help" ]]; then

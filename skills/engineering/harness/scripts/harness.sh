@@ -131,7 +131,7 @@ main_checkout_root() {
   if ! is_absolute_path "$git_common"; then
     git_common="${repo_root}/${git_common}"
   fi
-  (cd "$(dirname "$git_common")" && pwd)
+  prefer_logical_path "$(cd "$(dirname "$git_common")" && pwd)"
 }
 
 resolve_skill_dir() {

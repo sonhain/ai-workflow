@@ -55,6 +55,7 @@ main_root="$(
   fi
   cd "$(dirname "$git_common")" && pwd
 )"
+main_root="$(prefer_logical_path "$main_root")"
 
 worktree_path="${main_root}/.worktrees/${task}/${worker}"
 branch="swarm/${task}/${worker}"

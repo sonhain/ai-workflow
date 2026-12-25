@@ -22,3 +22,18 @@ to_native_path() {
 		printf '%s' "$value"
 	fi
 }
+
+# Git Bash maps /tmp to C:/Users/.../Temp. `cd && pwd` canonicalizes, while
+# callers that built paths from mktemp /tmp keep the logical form. Prefer the
+# caller's path when it names the same directory so printed worktree paths match.
+prefer_logical_path() {
+	local canonical="$1"
+	local candidate
+	for candidate in "${TARGET_DIR:-}" "${PWD:-}" "$(pwd)"; do
+		if [[ -n "$candidate" ]] && same_path "$candidate" "$canonical"; then
+			printf '%s' "$candidate"
+			return 0
+		fi
+	done
+	printf '%s' "$canonical"
+}
