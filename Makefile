@@ -39,6 +39,7 @@ test-harness:
 	node skills/engineering/harness/scripts/test-scheduler-status.mjs
 	node skills/engineering/harness/scripts/test-scheduler-serial.mjs
 	node skills/engineering/harness/scripts/test-scheduler-resume.mjs
+	node skills/engineering/harness/scripts/test-scheduler-stale-lock.mjs
 	node skills/engineering/harness/scripts/test-scheduler-heartbeat.mjs
 	node skills/engineering/harness/scripts/test-evaluate-first.mjs
 	node skills/engineering/harness/scripts/test-accept-features.mjs

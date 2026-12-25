@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -109,6 +110,39 @@ function attachIntegrationWorktree(cwd, path, branch) {
   return path;
 }
 
+function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+function isMergeLockStale(lockPath) {
+  if (!existsSync(lockPath)) return false;
+  try {
+    const raw = readFileSync(lockPath, "utf8").trim();
+    if (!raw) return true;
+    const data = JSON.parse(raw);
+    return !processAlive(Number(data.pid));
+  } catch {
+    return true;
+  }
+}
+
+function clearStaleMergeLock(lockPath) {
+  if (isMergeLockStale(lockPath)) rmSync(lockPath, { force: true });
+}
+
+function acquireMergeLock(lockPath) {
+  clearStaleMergeLock(lockPath);
+  const fd = openSync(lockPath, "wx");
+  writeSync(fd, `${JSON.stringify({ pid: process.pid, ts: Date.now() })}\n`);
+  return fd;
+}
+
 function readStatusFile(integrationPath) {
   const path = join(integrationPath, STATUS_REL);
   if (!existsSync(path)) return null;
@@ -175,6 +209,8 @@ async function main() {
   const events = join(runDir, "events.jsonl");
   const runLog = join(runDir, "harness-log.jsonl");
   const lockPath = join(root, ".harness", "merge.lock");
+  mkdirSync(dirname(lockPath), { recursive: true });
+  clearStaleMergeLock(lockPath);
   const event = (type, feature, extra = {}) => {
     appendFileSync(events, `${JSON.stringify({ ts: new Date().toISOString(), type, feature, ...extra })}\n`);
     // State transitions print immediately; periodic heartbeats stay on the interval.
@@ -347,9 +383,10 @@ async function main() {
     event("feature_state", id, { state: "merging" });
     let fd;
     for (let tries = 0; tries < 600 && fd === undefined; tries += 1) {
-      try { fd = openSync(lockPath, "wx"); }
+      try { fd = acquireMergeLock(lockPath); }
       catch (error) {
         if (error.code !== "EEXIST") throw error;
+        clearStaleMergeLock(lockPath);
         await new Promise((done) => setTimeout(done, 100));
       }
     }
