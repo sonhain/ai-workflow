@@ -28,7 +28,7 @@
 - Static / lint: `python scripts/check-skills.py`, `node --check`, and
   `bash -n` passed.
 - Unit / integration tests: new scheduler, rollback, status, measurement,
-  setup reuse and contract tests passed; existing evaluator and Ralph tests
+  setup reuse, contract, and single-worker tests passed; existing evaluator and Ralph tests
   passed. Harness install routes and installer smoke tests passed.
 - Runtime: fake-agent scheduling passed; real Codex headless run blocked.
 

@@ -30,6 +30,7 @@ test-harness:
 	node skills/engineering/harness/scripts/test-scheduler.mjs
 	node skills/engineering/harness/scripts/test-scheduler-failures.mjs
 	node skills/engineering/harness/scripts/test-scheduler-status.mjs
+	node skills/engineering/harness/scripts/test-scheduler-serial.mjs
 	node skills/engineering/harness/scripts/test-ralph-loop.mjs
 	node skills/engineering/harness/scripts/test-evaluate-feature.mjs
 	node skills/engineering/harness/scripts/test-timeouts-and-log.mjs

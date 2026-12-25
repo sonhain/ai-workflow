@@ -6,7 +6,7 @@
 - Codex CLI 0.163.0 rejected the old `--ask-for-approval` option; helper and skill docs now use `--sandbox read-only`.
 - Doctor still fails because nested Codex cannot launch its shell runtime (`registered Core launch requires an installed app`). No generator/evaluator loop has run.
 - `make verify` is unavailable because `make` is not on PATH. The l-harness helper test stops before assertions because Git Bash cannot create a symlink in `/tmp`.
-- F1–F6 code is present. New fake-agent tests pass for concurrency, dependency order, file exclusion, merge conflict retry, rollback, and parked failures. `passes` remains false because the independent harness evaluator has not run.
+- F1–F6 code is present. New fake-agent tests pass for concurrency, dependency order, file exclusion, merge conflict retry, rollback, parked failures, and `HARNESS_WORKERS=1`. `passes` remains false because the independent harness evaluator has not run.
 - `python scripts/check-skills.py`, existing Ralph/evaluator tests, installer smoke tests, and `scripts/check-test-integrity.sh --base uat` pass.
 - Full `make verify` is blocked by missing `make`. Existing Git Bash tests fail on temporary symlink/worktree behavior, and nested Codex shell launch is blocked by policy.
 - Next: restore Codex headless shell launch, Git Bash symlink/worktree support, and `make`; run the doctor, harness, and `make verify` before independent review and Gate 2.
