@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { readJsonFile } from "./json-file.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
-const root = resolve(process.env.TARGET_DIR || process.cwd());
+const requestedRoot = resolve(process.env.TARGET_DIR || process.cwd());
 const task = process.env.TASK;
 const idsArg = process.argv[2] || process.env.ACCEPT_IDS || "";
 
@@ -19,21 +19,68 @@ function fail(reason) {
   process.exit(1);
 }
 
-function git(...args) {
-  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  if (result.status !== 0) fail(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
-  return result.stdout.trim();
+function normalize(path) {
+  return path.replace(/\\/g, "/");
+}
+
+function isIntegrationWorktree(path) {
+  return /\/\.worktrees\/[^/]+\/integration\/?$/.test(normalize(path));
+}
+
+function isHarnessWorktree(path) {
+  return normalize(path).includes("/.worktrees/");
+}
+
+function listWorktrees(cwd) {
+  const listed = spawnSync("git", ["worktree", "list", "--porcelain"], { cwd, encoding: "utf8" });
+  if (listed.status !== 0) return [];
+  const paths = [];
+  for (const line of listed.stdout.split(/\r?\n/)) {
+    if (line.startsWith("worktree ")) paths.push(line.slice("worktree ".length));
+  }
+  return paths;
+}
+
+function findIntegrationRoot(repoRoot, taskName) {
+  const candidates = [];
+  for (const path of listWorktrees(repoRoot)) {
+    if (!isIntegrationWorktree(path)) continue;
+    const featuresPath = join(path, "docs", "specs", `${taskName}.features.json`);
+    if (!existsSync(featuresPath)) continue;
+    const statusPath = join(path, ".harness", "status.json");
+    let updatedAt = 0;
+    if (existsSync(statusPath)) {
+      try {
+        updatedAt = Date.parse(readJsonFile(statusPath).updatedAt) || 0;
+      } catch {
+        updatedAt = 0;
+      }
+    }
+    candidates.push({ path, updatedAt });
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => b.updatedAt - a.updatedAt || b.path.localeCompare(a.path));
+  return candidates[0].path;
+}
+
+function resolveAcceptRoot(root, taskName) {
+  const toplevel = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, encoding: "utf8" });
+  if (toplevel.status !== 0) fail("not a git repository");
+  const top = toplevel.stdout.trim();
+
+  if (isIntegrationWorktree(root) || isIntegrationWorktree(top)) {
+    return isIntegrationWorktree(root) ? root : top;
+  }
+  if (isHarnessWorktree(root) || isHarnessWorktree(top)) {
+    fail("refuse --accept inside a harness worker worktree; run from the main checkout or integration worktree");
+  }
+
+  const integration = findIntegrationRoot(top, taskName);
+  return integration || root;
 }
 
 if (process.env.HARNESS_IN_WORKER === "1" || process.env.FEATURE_ID) {
   fail("refuse --accept inside a harness worker/generator (FEATURE_ID or HARNESS_IN_WORKER is set)");
-}
-
-const toplevel = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, encoding: "utf8" });
-if (toplevel.status !== 0) fail("not a git repository");
-const top = toplevel.stdout.trim().replace(/\\/g, "/");
-if (top.includes("/.worktrees/") || /[/\\]\.worktrees[/\\]/.test(root.replace(/\\/g, "/"))) {
-  fail("refuse --accept inside a harness worktree; run from the main checkout or integration branch checkout");
 }
 
 if (!task || !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(task)) {
@@ -42,6 +89,14 @@ if (!task || !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(task)) {
 
 const ids = idsArg.split(",").map((id) => id.trim()).filter(Boolean);
 if (!ids.length) fail("usage: accept-features.mjs <id,id,...> (with TASK set)");
+
+const root = resolveAcceptRoot(requestedRoot, task);
+
+function git(...args) {
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  if (result.status !== 0) fail(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
+  return result.stdout.trim();
+}
 
 const featuresPath = join(root, "docs", "specs", `${task}.features.json`);
 if (!existsSync(featuresPath)) fail(`missing ${featuresPath}`);
@@ -62,10 +117,22 @@ for (const id of ids) {
 }
 writeFileSync(featuresPath, `${JSON.stringify(features, null, 2)}\n`);
 
+const statePath = join(root, "docs", "specs", `${task}.state.md`);
+if (existsSync(statePath)) {
+  const prior = readFileSync(statePath, "utf8");
+  const kept = prior.split(/\r?\n/).filter((line) =>
+    !ids.some((id) => line.startsWith(`EVAL AWAITING_HUMAN ${id}:`)));
+  const next = kept.join("\n");
+  if (next !== prior) {
+    writeFileSync(statePath, next.endsWith("\n") || next === "" ? next : `${next}\n`);
+    git("add", "--", `docs/specs/${task}.state.md`);
+  }
+}
+
 const statusPath = join(root, ".harness", "status.json");
 if (existsSync(statusPath)) {
   try {
-    const status = JSON.parse(readFileSync(statusPath, "utf8"));
+    const status = readJsonFile(statusPath);
     status.updatedAt = new Date().toISOString();
     status.features = status.features || {};
     for (const id of ids) {
@@ -83,3 +150,4 @@ const message = `human: accept ${ids.join(",")}`;
 git("commit", "-m", message);
 console.log(`accepted: ${ids.join(", ")}`);
 console.log(`commit: ${message}`);
+console.log(`worktree: ${root}`);

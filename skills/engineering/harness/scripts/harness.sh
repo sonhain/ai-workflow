@@ -216,7 +216,11 @@ if ! node "$(to_native_path "${script_dir}/verify-contract.mjs")" "$(to_native_p
   exit 1
 fi
 
-if node -e 'const f=require("fs");const x=JSON.parse(f.readFileSync(process.argv[1],"utf8"));process.exit(x.every(v=>Array.isArray(v.depends_on)&&Array.isArray(v.files))?0:1)' "$(to_native_path "$features")"; then
+if node --input-type=module -e '
+import { pathToFileURL } from "node:url";
+const { isParallelContract } = await import(pathToFileURL(process.argv[1]).href);
+process.exit(isParallelContract(process.argv[2]) ? 0 : 1);
+' "$(to_native_path "${script_dir}/json-file.mjs")" "$(to_native_path "$features")"; then
   export TASK="$task" TARGET_DIR="$repo_root" AGENT_CMD EVAL_CMD
   node "$(to_native_path "${script_dir}/scheduler.mjs")"
   exit $?
