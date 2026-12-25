@@ -42,6 +42,7 @@ test-harness:
 	node skills/engineering/harness/scripts/test-scheduler-heartbeat.mjs
 	node skills/engineering/harness/scripts/test-evaluate-first.mjs
 	node skills/engineering/harness/scripts/test-accept-features.mjs
+	node skills/engineering/harness/scripts/test-accept-resume.mjs
 	node skills/engineering/harness/scripts/test-ralph-loop.mjs
 	node skills/engineering/harness/scripts/test-evaluate-feature.mjs
 	node skills/engineering/harness/scripts/test-timeouts-and-log.mjs

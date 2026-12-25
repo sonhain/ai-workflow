@@ -203,10 +203,17 @@ async function main() {
   const failures = new Map();
   const priorStatus = readStatusFile(integration);
   const awaitingFromState = loadAwaitingFromState(integration);
+  const integrationFeaturesPath = join(integration, "docs", "specs", `${task}.features.json`);
+  const integrationById = new Map(
+    (existsSync(integrationFeaturesPath) ? readJsonFile(integrationFeaturesPath) : [])
+      .map((feature) => [feature.id, feature]),
+  );
   for (const feature of features) {
     const saved = priorStatus?.features?.[feature.id];
+    const local = integrationById.get(feature.id);
     let initial = "pending";
-    if (feature.passes === true || saved?.state === "merged") initial = "merged";
+    // Only integration-branch passes counts as merged (not main checkout or status alone).
+    if (local?.passes === true) initial = "merged";
     else if (saved?.state === "awaiting_human" || awaitingFromState.has(feature.id)) initial = "awaiting_human";
     else if (saved?.state === "parked") initial = "parked";
     state.set(feature.id, initial);
