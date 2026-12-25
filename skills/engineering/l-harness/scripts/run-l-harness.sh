@@ -332,7 +332,7 @@ run_doctor() {
 			smoke_settings="$(to_native_path "${smoke_dir}/evaluator.json")"
 			smoke_cmd="agy -p \"Run git --version and reply with its exact output.\" --sandbox --settings \"${smoke_settings}\" --output-format json --print-timeout ${doctor_timeout}s"
 		elif [[ "$cli" == "codex" ]]; then
-			smoke_cmd="codex exec --sandbox read-only --ask-for-approval never \"Run git --version and reply with its exact output.\""
+			smoke_cmd="codex exec --sandbox read-only \"Run git --version and reply with its exact output.\""
 		elif [[ "$cli" == "cursor" ]]; then
 			smoke_cmd="${cli_bin} -p --trust \"Run git --version and reply with its exact output.\""
 		else
@@ -532,7 +532,7 @@ fill_auto_defaults() {
 			if [[ "${HARNESS_UI:-0}" == "1" ]]; then
 				EVAL_CMD='codex exec --sandbox workspace-write --approve-for-me "$HARNESS_PROMPT"'
 			else
-				EVAL_CMD='codex exec --sandbox read-only --ask-for-approval never "$HARNESS_PROMPT"'
+				EVAL_CMD='codex exec --sandbox read-only "$HARNESS_PROMPT"'
 			fi
 		elif [[ "$agent_kind" == "agy" ]]; then
 			EVAL_CMD='agy -p "$HARNESS_PROMPT" --sandbox --settings "$HARNESS_AGY_EVAL_SETTINGS" --output-format json --print-timeout 10m'

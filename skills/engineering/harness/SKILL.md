@@ -136,7 +136,7 @@ AGENT_CMD='codex exec --sandbox workspace-write --approve-for-me "$HARNESS_PROMP
 Codex CLI evaluator:
 
 ```bash
-EVAL_CMD='codex exec --sandbox read-only --ask-for-approval never "$HARNESS_PROMPT"'
+EVAL_CMD='codex exec --sandbox read-only "$HARNESS_PROMPT"'
 ```
 
 `codex exec` defaults to a read-only sandbox. `--full-auto` is no longer
