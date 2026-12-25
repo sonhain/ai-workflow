@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { samePath } from "./path-normalize.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const scheduler = join(scriptDir, "scheduler.mjs");
@@ -109,7 +110,8 @@ if (id === "A" && existsSync("out/A.txt")) {
   });
   assert.equal(accepted.status, 0, `${accepted.stdout}\n${accepted.stderr}`);
   assert.match(accepted.stdout, /accepted: A/);
-  assert.match(accepted.stdout, new RegExp(`worktree: ${integration.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  const acceptedWorktree = accepted.stdout.match(/^worktree: (.+)$/m)?.[1]?.trim();
+  assert.ok(samePath(acceptedWorktree, integration), accepted.stdout);
 
   const afterAccept = JSON.parse(readFileSync(join(integration, "docs", "specs", "demo.features.json"), "utf8"));
   assert.equal(afterAccept.find((f) => f.id === "A").passes, true, "accept must set passes on integration");

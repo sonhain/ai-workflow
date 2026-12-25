@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { samePath } from "./path-normalize.mjs";
 
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "scheduler-resume-"));
@@ -108,7 +109,7 @@ if (id === "A" && existsSync("out/A.txt")) {
   const second = run({ HARNESS_RESUME_FROM: branch });
   assert.equal(second.status, 0, `${second.stdout}\n${second.stderr}`);
   const secondIntegration = second.stdout.match(/^worktree: (.+)$/m)?.[1]?.trim();
-  assert.equal(secondIntegration, integration, "resume should reuse the existing integration worktree");
+  assert.ok(samePath(secondIntegration, integration), "resume should reuse the existing integration worktree");
   const resumedStatus = JSON.parse(readFileSync(join(secondIntegration, ".harness", "status.json"), "utf8"));
   assert.equal(resumedStatus.features.A.state, "awaiting_human");
   assert.equal(resumedStatus.features.B.state, "merged");

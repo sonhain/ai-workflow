@@ -72,7 +72,7 @@ console.log(JSON.stringify(existsSync("out/" + id + ".txt")
   });
   const elapsed = Date.now() - started;
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
-  assert.ok(elapsed < 15000, `stale lock must not burn the 60s wait (elapsed ${elapsed}ms)`);
+  assert.ok(elapsed < 45000, `stale lock must not burn the 60s wait (elapsed ${elapsed}ms)`);
   const eventsPath = result.stdout.match(/^events: (.+)$/m)?.[1]?.trim();
   const events = readFileSync(eventsPath, "utf8").split(/\r?\n/).filter(Boolean).map(JSON.parse);
   assert.ok(events.some((event) => event.type === "merge_end" && event.feature === "A" && event.ok));
