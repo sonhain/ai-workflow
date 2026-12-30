@@ -3,8 +3,9 @@
 // Auto-detects pnpm / npm / yarn from lockfiles when the command is unset.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { appendLog, logRel } from "./harness-log.mjs";
 import { parsePositiveInt, runTimed } from "./run-with-timeout.mjs";
 
@@ -33,6 +34,24 @@ function detectSetupCmd() {
   return null;
 }
 
+function reuseDependencies() {
+  if (process.env.HARNESS_REUSE_NODE_MODULES !== "1" || !process.env.HARNESS_REUSE_FROM || process.env.HARNESS_SETUP_CMD) return false;
+  const source = process.env.HARNESS_REUSE_FROM;
+  const manager = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock"].find((name) => existsSync(join(TARGET_DIR, name)));
+  if (!manager || !existsSync(join(source, manager)) || !existsSync(join(source, "node_modules"))) return false;
+  const hash = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
+  if (hash(join(source, manager)) !== hash(join(TARGET_DIR, manager))) return false;
+  if (existsSync(join(TARGET_DIR, "node_modules"))) return false;
+  try {
+    cpSync(join(source, "node_modules"), join(TARGET_DIR, "node_modules"), { recursive: true, dereference: false, verbatimSymlinks: true });
+    console.log(`SETUP: reused node_modules from ${source}`);
+    return true;
+  } catch {
+    rmSync(join(TARGET_DIR, "node_modules"), { recursive: true, force: true });
+    return false;
+  }
+}
+
 let timeoutSec;
 try {
   timeoutSec = parsePositiveInt("SETUP_TIMEOUT_SEC", process.env.SETUP_TIMEOUT_SEC, 600);
@@ -41,6 +60,7 @@ try {
 }
 
 const command = detectSetupCmd();
+if (reuseDependencies()) process.exit(0);
 if (!command) {
   console.log("SETUP: skipped (no HARNESS_SETUP_CMD and no lockfile)");
   process.exit(0);

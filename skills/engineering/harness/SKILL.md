@@ -33,6 +33,13 @@ step.
 4. The human approved the plan.
 
 Feature objects keep `id`, `description`, `steps`, and `passes`.
+Optional `depends_on` and `files` enable parallel scheduling when declared
+on every feature; optional positive `priority` orders ready work. Missing
+scheduling fields retain the original sequential loop. Passing workers are
+merged serially into a review branch and each merge runs
+`HARNESS_MERGE_VERIFY_CMD` or `HARNESS_CHECK_CMD`.
+`HARNESS_HEARTBEAT_SEC` (default 300) controls the periodic progress line;
+feature/merge/parked state changes still print immediately.
 Optional `ui_steps` is an array of `{action, ...}` objects for the UI
 evaluator. The contract file must be a top-level JSON array.
 
@@ -136,7 +143,7 @@ AGENT_CMD='codex exec --sandbox workspace-write --approve-for-me "$HARNESS_PROMP
 Codex CLI evaluator:
 
 ```bash
-EVAL_CMD='codex exec --sandbox read-only --ask-for-approval never "$HARNESS_PROMPT"'
+EVAL_CMD='codex exec --sandbox read-only "$HARNESS_PROMPT"'
 ```
 
 `codex exec` defaults to a read-only sandbox. `--full-auto` is no longer

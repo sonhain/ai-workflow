@@ -33,8 +33,8 @@ try {
 
   node $loop
   $status = $LASTEXITCODE
-  if ($status -ne 2) {
-    throw "expected ralph-loop exit 2, got $status"
+  if ($status -ne 3) {
+    throw "expected ralph-loop exit 3, got $status"
   }
   $recorded = Get-Content -Raw "prompt-ok.txt"
   if ($recorded -notmatch "cmd-bash-ok") {

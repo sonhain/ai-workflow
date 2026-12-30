@@ -15,11 +15,13 @@ import { loadPromptEnv, resolveSkillDir } from "./harness-prompt.mjs";
 import { samePath } from "./path-normalize.mjs";
 import { permissionDenial } from "./permission-denial.mjs";
 import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
+import { readJsonFile } from "./json-file.mjs";
 
 const TARGET_DIR = process.env.TARGET_DIR ?? process.cwd();
 const TASK = process.env.TASK;
 const AGENT_CMD = process.env.AGENT_CMD;
 const EVAL_CMD = process.env.EVAL_CMD;
+const FEATURE_ID = process.env.FEATURE_ID;
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const verifierPath = join(scriptDir, "verify-contract.mjs");
@@ -84,7 +86,7 @@ function gitStatusPorcelain() {
 }
 
 function readFeatures() {
-  return JSON.parse(readFileSync(featureListPath, "utf8"));
+  return readJsonFile(featureListPath);
 }
 
 const awaitingHumanIds = new Set();
@@ -103,6 +105,11 @@ function loadAwaitingHumanFromState() {
 }
 
 function firstFailingFeature() {
+  if (FEATURE_ID) {
+    const feature = readFeatures().find((item) => item.id === FEATURE_ID);
+    if (!feature) fail(`unknown FEATURE_ID: ${FEATURE_ID}`);
+    return feature.passes === false && !awaitingHumanIds.has(feature.id) ? feature : null;
+  }
   return (
     readFeatures().find(
       (feature) => feature.passes === false && !awaitingHumanIds.has(feature.id),
@@ -239,7 +246,11 @@ function budgetExceeded() {
 async function runAgent(round) {
   let promptEnv;
   try {
-    promptEnv = loadPromptEnv("generator", { task, targetDir: TARGET_DIR });
+    promptEnv = loadPromptEnv("generator", { task, featureId: FEATURE_ID, targetDir: TARGET_DIR });
+    if (FEATURE_ID) {
+      const feature = readFeatures().find((item) => item.id === FEATURE_ID);
+      promptEnv.HARNESS_PROMPT += `\n\nImplement only feature ${FEATURE_ID}: ${JSON.stringify(feature)}. Run focused tests for its changed files; a separate grading step runs the full project check afterward.\n`;
+    }
   } catch (error) {
     fail(error.message);
   }
@@ -336,7 +347,7 @@ process.env.HARNESS_SKILL_DIR = skillDir;
 
 loadAwaitingHumanFromState();
 
-if (verifyContract()) {
+if (verifyContract() || (FEATURE_ID && !firstFailingFeature())) {
   finish(0, "DONE: all features passing");
 }
 
@@ -351,9 +362,37 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
     finish(4, "STOPPED: time budget");
   }
 
+  // Evaluate-first: skip the generator when automated tiers already pass.
+  // Enabled for worker/resume runs via HARNESS_EVALUATE_FIRST=1 (scheduler sets
+  // this on resume and for parallel workers). Gated so legacy fixtures that
+  // stub EVAL_CMD as unconditional PASS keep exercising the generator path.
+  if (
+    EVAL_CMD &&
+    FEATURE_ID &&
+    process.env.HARNESS_EVALUATE_FIRST === "1" &&
+    firstFailingFeature()
+  ) {
+    await evaluateFirstFailingFeature(0);
+    if (verifyContract()) {
+      finish(0, "DONE: evaluate-first marked features passing");
+    }
+    if (!firstFailingFeature() && awaitingHumanIds.size > 0) {
+      finish(
+        0,
+        `DONE: evaluate-first left ${awaitingHumanIds.size} awaiting_human`,
+      );
+    }
+    if (!firstFailingFeature()) {
+      finish(0, "DONE: evaluate-first marked features passing");
+    }
+  }
+
   const beforeHash = gitHead();
   const passesBefore = EVAL_CMD ? passesById(readFeatures()) : null;
   const featureId = firstFailingFeature()?.id ?? null;
+  if (!featureId) {
+    finish(0, `DONE: no failing features at round ${round}`);
+  }
   const agentResult = await runAgent(round);
 
   if (agentResult.timedOut) {
@@ -414,7 +453,7 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
     await evaluateFirstFailingFeature(round);
   }
 
-  if (verifyContract()) {
+  if (verifyContract() || (FEATURE_ID && !firstFailingFeature())) {
     finish(0, `DONE: all features passing at round ${round}`);
   }
 

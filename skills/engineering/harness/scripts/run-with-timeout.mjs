@@ -61,7 +61,10 @@ export function killProcessGroup(pid) {
     return;
   }
   if (process.platform === "win32") {
-    spawnSync("taskkill", ["/T", "/F", "/PID", String(pid)], {
+    const taskkill = existsSync("C:\\Windows\\System32\\taskkill.exe")
+      ? "C:\\Windows\\System32\\taskkill.exe"
+      : "taskkill";
+    spawnSync(taskkill, ["/T", "/F", "/PID", String(pid)], {
       stdio: "ignore",
       windowsHide: true,
     });

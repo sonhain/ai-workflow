@@ -497,8 +497,8 @@ fi
 if ! grep -q -- "--settings" "$agy_log"; then
 	fail "--auto agy missing --settings"$'\n'"$(cat "$agy_log")"
 fi
-if ! grep -q -- "--mode plan" "$agy_log"; then
-	fail "--auto agy evaluator missing --mode plan"$'\n'"$(cat "$agy_log")"
+if grep -q -- "--mode plan" "$agy_log"; then
+	fail "--auto agy must not pass --mode plan"$'\n'"$(cat "$agy_log")"
 fi
 if ! grep -q -- "--output-format json" "$agy_log"; then
 	fail "--auto agy missing --output-format json"$'\n'"$(cat "$agy_log")"
