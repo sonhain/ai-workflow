@@ -36,6 +36,11 @@ disjoint file ownership, `/swarm` is the parallel execution option.
 Run it before `/verify`. The coordinator still owns integration and the
 single verify gate.
 
+When `docs/specs/<task>.features.json` exists and the work is
+multi-feature, run `/harness` for the autonomous generator/evaluator
+loop instead of a single `/implement` pass. Review the leftover
+worktree; never merge from the harness.
+
 Ralph Loop is allowed only for well-tested, low-risk mechanical subtasks
 (bulk migrations, adding tests, mechanical refactors).
 

@@ -6,36 +6,45 @@
 
 ## Branch
 
-- `cursor/test-integrity-guards-8fec`
+- `harness/parallel-harness`
 
 ## What Changed
 
-- Added an unconditional Test Integrity rule across always-on files and
-  workflow skills, including Size S.
-- Added `scripts/check-test-integrity.sh`, `scripts/test-lock.sh`,
-  `scripts/guard-test-edits.py`, and hook templates.
-- Plugin manifests bumped to 1.5.0.
+- Gate 1 approved for `parallel-harness`. Added contract dependency validation,
+  measurement, fixed-feature workers, safe dependency copying, parallel
+  scheduling, serial merge verification and rollback, events, and status.
+- Harness has not run with Codex headless because this machine blocks its
+  nested shell runtime. All contract `passes` flags remain false.
 
 ## Obligation Table State
 
-- Active: O-1 through O-12
-- Added / Revised / Retired in this unit: O-12 added
-- Retained functionality: 12/12
-- Conformance: 12/12
+- Active: O-1 through O-16; new behavior is pending Gate 2 acceptance.
+- Added / Revised / Retired in this unit: none accepted yet.
+- Retained functionality: not established; `make verify` cannot run here.
+- Conformance: not established; full harness evaluator has not run.
 
 ## Verification Stages
 
-- Static / lint: `python3 scripts/check-skills.py`
-- Build: not applicable
-- Unit / integration tests: `bash scripts/test-check-test-integrity.sh`
-- Runtime: not applicable
+- Static / lint: `python scripts/check-skills.py`, `node --check`, and
+  `bash -n` passed.
+- Unit / integration tests: new scheduler, rollback, status, measurement,
+  setup reuse, contract, and single-worker tests passed; existing evaluator and Ralph tests
+  passed. Harness install routes and installer smoke tests passed.
+- Runtime: fake-agent scheduling passed; real Codex headless run blocked.
 
 ## Failing Checks
 
-- none
+- `make verify`: `make` is unavailable on PATH.
+- `test-run-l-harness.sh`: Git Bash cannot create a symlink under `/tmp`.
+- `test-swarm-worktree.sh`: Windows Git reports an unregistered temporary
+  worktree during cleanup.
+- `test-harness-no-make.sh`: installed demo exits 127 in this environment.
+- `/l-harness --doctor`: nested Codex shell launch is blocked by policy.
+- Original `p3-gui-verify.harness-log.jsonl` is absent, so speed comparison is
+  unmeasured.
 
 ## Exact Next Command
 
 ```bash
-make verify
+bash skills/engineering/l-harness/scripts/run-l-harness.sh --doctor parallel-harness --agent codex
 ```

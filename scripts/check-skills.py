@@ -124,6 +124,41 @@ def check_links(path: Path, text: str, failures: list[str]) -> None:
 			failures.append(f"{rel}: broken relative link `{target}`")
 
 
+HARNESS_RUNTIME = (
+	"scripts/harness.sh",
+	"scripts/ralph-loop.mjs",
+	"scripts/evaluate-feature.mjs",
+	"scripts/verify-contract.mjs",
+	"scripts/json-file.mjs",
+	"scripts/scheduler.mjs",
+	"scripts/scheduler-status.mjs",
+	"scripts/measure-log.mjs",
+	"scripts/run-with-timeout.mjs",
+	"scripts/harness-log.mjs",
+	"scripts/harness-prompt.mjs",
+	"scripts/setup-worktree.mjs",
+	"scripts/ui-check.mjs",
+	"scripts/run-in-worktree.sh",
+	"scripts/worktree-helper.sh",
+	"scripts/resolve-agent.sh",
+	"scripts/path-normalize.mjs",
+	"scripts/path-normalize.sh",
+	"scripts/permission-denial.mjs",
+	"scripts/write-agy-settings.mjs",
+	"scripts/install-into-project.sh",
+	"prompts/evaluator.md",
+	"prompts/evaluator-ui.md",
+	"prompts/generator.md",
+)
+
+L_HARNESS_RUNTIME = (
+	"scripts/run-l-harness.sh",
+	"scripts/test-run-l-harness.sh",
+	"templates/harness.env.example",
+	"agents/openai.yaml",
+)
+
+
 def skill_files() -> list[Path]:
 	return sorted(SKILLS.rglob("SKILL.md"))
 
@@ -442,10 +477,22 @@ def main() -> int:
 
 		check_links(path, text, failures)
 
+		# Skill folders may ship extra assets. scripts/, prompts/, agents/,
+		# and other sibling files are allowed; only SKILL.md is required.
 		for extra in path.parent.rglob("*.md"):
 			if extra == path:
 				continue
 			check_links(extra, extra.read_text(encoding="utf-8"), failures)
+
+		if path.parent.name == "harness":
+			for required in HARNESS_RUNTIME:
+				if not (path.parent / required).is_file():
+					failures.append(f"{rel}: missing runtime file `{required}`")
+
+		if path.parent.name == "l-harness":
+			for required in L_HARNESS_RUNTIME:
+				if not (path.parent / required).is_file():
+					failures.append(f"{rel}: missing runtime file `{required}`")
 
 	check_manifests(failures)
 

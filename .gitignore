@@ -4,6 +4,10 @@
 # Swarm worker checkouts
 .worktrees/
 
+# Local harness agent commands (never commit API keys)
+.harness.env
+.harness/
+
 # Installer / local skill copies
 .cursor/skills/
 .agents/skills/

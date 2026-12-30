@@ -14,10 +14,12 @@ Type one letter. The shortcut runs the right Steps 0-7 path:
 | **`/s`** | Small bug fix, minor UI tweak, under 30 minutes | Step 3 → 4 → 7 |
 | **`/m`** | Normal feature, 1-3 hours | Steps 1 → 7, pause at each gate |
 | **`/l`** | Multi-hour/multi-day, or auth, money, data, multiple modules | Same as `/m`, plus phases, `docs/specs/<task>.state.md`, and obligations |
+| **`/l-harness`** | Size L multi-feature work that should run the harness loop | Size L grill/plan, harness loop, then `/verify` and review. Two human gates: approve `features.json`, then merge by hand |
 
 Resume a size M or L task by running `/m <task>` or `/l <task>` in a fresh
 chat. `/size-task` still classifies the work and points at `/s`, `/m`, or
-`/l`.
+`/l`. Use `/l-harness` when size L work should continue into the autonomous
+harness loop.
 
 This repo unifies:
 
@@ -388,7 +390,26 @@ Destinations:
 
 You can also copy `skills/engineering/<name>/` or
 `skills/productivity/<name>/` into those folders by hand. Copy the whole
-skill folder, not only `SKILL.md`.
+skill folder, not only `SKILL.md`. The `/harness` skill ships its runtime
+in `skills/engineering/harness/scripts/`; after install, run
+`bash <skill-dir>/scripts/harness.sh "$TASK"` or vendor the scripts with
+`bash <skill-dir>/scripts/install-into-project.sh`. `/l-harness` installs
+beside it; Antigravity project copies land in `.agents/skills/l-harness`.
+On Windows, run `bash <l-harness-skill-dir>/scripts/run-l-harness.sh "$TASK"`
+in Git Bash. Before the first loop, run
+`bash <l-harness-skill-dir>/scripts/run-l-harness.sh --doctor "$TASK"`.
+When the workflow runs from Antigravity, set `HARNESS_AGENT=agy` and use
+`agy -p "$HARNESS_PROMPT"`. For an unattended loop between the two human gates, run exactly one
+foreground command:
+`bash <l-harness-skill-dir>/scripts/run-l-harness.sh "$TASK" --auto --agent agy`
+and wait for it. Do not poll with `ps` / `Get-Process`. Check progress
+with `--status "$TASK"`. `--auto` never skips contract approval or the
+human merge.
+
+Antigravity: Settings > Permissions > Permission Preset **Auto**
+(recommended). **Turbo** is unrestricted and not recommended on a
+personal machine. Older IDE builds can use Terminal command auto
+execution with Request Review plus an Allow list.
 
 ### Using skills in Cursor
 
@@ -463,6 +484,7 @@ reached by the agent when the task fits.
 - **[s](skills/engineering/s/SKILL.md)**: Size S shortcut. Implement, verify, optional compound.
 - **[m](skills/engineering/m/SKILL.md)**: Size M shortcut. Gated Steps 1-7, with resume.
 - **[l](skills/engineering/l/SKILL.md)**: Size L shortcut. Gated Steps 1-7 plus phases and obligations.
+- **[l-harness](skills/engineering/l-harness/SKILL.md)**: Size L plus the harness loop, with two mandatory human gates.
 
 ### Canonical Steps 0-7
 
@@ -486,6 +508,7 @@ reached by the agent when the task fits.
 - **[setup-matt-pocock-skills](skills/engineering/setup-matt-pocock-skills/SKILL.md)**: Original tracker and domain setup; kept so existing references work.
 - **[to-spec](skills/engineering/to-spec/SKILL.md)**: Turn the current conversation into a spec.
 - **[to-tickets](skills/engineering/to-tickets/SKILL.md)**: Break a plan or spec into tracer-bullet tickets.
+- **[harness](skills/engineering/harness/SKILL.md)**: Autonomous long-horizon loop with an independent evaluator for size L multi-feature work.
 - **[swarm](skills/engineering/swarm/SKILL.md)**: Fan out bounded multi-agent work with disjoint ownership and coordinator-only integration.
 - **[implement-spec](skills/engineering/implement-spec/SKILL.md)**: Implement a whole spec on one integration branch.
 - **[wayfinder](skills/engineering/wayfinder/SKILL.md)**: Chart a foggy multi-session effort as decision tickets.
@@ -537,6 +560,8 @@ reached by the agent when the task fits.
 │   ├── test-swarm-worktree.sh
 │   ├── check-test-integrity.sh
 │   ├── test-check-test-integrity.sh
+│   ├── test-install-harness.sh
+│   ├── harness/harness.sh    # thin wrapper around the skill copy
 │   ├── guard-test-edits.py
 │   ├── test-lock.sh
 │   └── test-lock.ps1
@@ -559,8 +584,10 @@ make verify
 This checks every `SKILL.md` for valid YAML frontmatter (`name`,
 `description`), a non-empty body, and valid relative links, validates the
 plugin and marketplace manifests, smoke-tests the Bash installer, runs
-the swarm worktree helper tests, and runs the test-integrity checker
-plus `scripts/test-check-test-integrity.sh`.
+the swarm worktree helper tests, runs the test-integrity checker
+plus `scripts/test-check-test-integrity.sh`, runs the harness tests,
+and checks that `/harness` still works after a project skill install,
+and runs the `/l-harness` helper tests.
 
 Adopting projects should keep a single verify command of their own
 (`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, or the Go

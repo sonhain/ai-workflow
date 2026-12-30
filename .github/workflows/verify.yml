@@ -32,3 +32,60 @@ jobs:
 
       - name: Test integrity
         run: make test-integrity
+
+  windows-harness:
+    name: Harness on Windows Git Bash
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Keep LF line endings
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Harness tests under Git Bash
+        shell: bash
+        env:
+          # Git Bash copies binaries on `ln -s` unless MSYS requests .lnk symlinks.
+          # Copied bash/git cannot load msys-2.0.dll, so the no-make PATH test exits 127.
+          MSYS: winsymlinks:lnk
+        run: |
+          node skills/engineering/harness/scripts/test-path-normalize.mjs
+          node skills/engineering/harness/scripts/test-json-bom.mjs
+          node skills/engineering/harness/scripts/test-verify-contract.mjs
+          node skills/engineering/harness/scripts/test-parallel-contract.mjs
+          node skills/engineering/harness/scripts/test-measure-log.mjs
+          node skills/engineering/harness/scripts/test-setup-reuse.mjs
+          node skills/engineering/harness/scripts/test-scheduler.mjs
+          node skills/engineering/harness/scripts/test-scheduler-failures.mjs
+          node skills/engineering/harness/scripts/test-scheduler-status.mjs
+          node skills/engineering/harness/scripts/test-scheduler-serial.mjs
+          node skills/engineering/harness/scripts/test-scheduler-resume.mjs
+          node skills/engineering/harness/scripts/test-scheduler-heartbeat.mjs
+          node skills/engineering/harness/scripts/test-evaluate-first.mjs
+          node skills/engineering/harness/scripts/test-accept-features.mjs
+          node skills/engineering/harness/scripts/test-ralph-loop.mjs
+          node skills/engineering/harness/scripts/test-evaluate-feature.mjs
+          node skills/engineering/harness/scripts/test-timeouts-and-log.mjs
+          node skills/engineering/harness/scripts/test-ui-check.mjs
+          node skills/engineering/harness/scripts/test-bash-prompt.mjs
+          bash skills/engineering/harness/scripts/test-worktree-setup.sh
+          bash skills/engineering/harness/scripts/test-resolve-agent.sh
+          bash skills/engineering/harness/scripts/test-run-in-worktree.sh
+          bash skills/engineering/harness/scripts/test-harness.sh
+          bash skills/engineering/l-harness/scripts/test-run-l-harness.sh
+          bash skills/engineering/l-harness/scripts/test-l-harness-demo.sh
+
+      - name: Launch ralph-loop from PowerShell
+        shell: powershell
+        run: powershell -File scripts/test-harness-windows-cmd.ps1

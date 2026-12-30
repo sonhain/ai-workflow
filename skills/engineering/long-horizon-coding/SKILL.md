@@ -69,7 +69,9 @@ adopting-project template or create the table above before claiming done.
    build proves none of the later ones; a passing unit test proves nothing
    about a running service.
 8. **Parallel agents only with isolated subtasks** and an integration check
-   against the obligation record.
+   against the obligation record. Size L multi-feature work may run the
+   autonomous loop with `/harness`; the evaluator stays independent and a
+   human still merges.
 9. **Never "fix" a red obligation by editing the test expectation.** Require
    **explicit human approval** before editing any existing test file or
    expectation. An agent-inferred spec or requirement change is not enough,
