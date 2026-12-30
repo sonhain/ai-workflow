@@ -10,3 +10,9 @@ export function parseJsonText(raw) {
 export function readJsonFile(path) {
   return parseJsonText(readFileSync(path, "utf8"));
 }
+
+export function isParallelContract(path) {
+  const features = readJsonFile(path);
+  return Array.isArray(features) &&
+    features.every((feature) => Array.isArray(feature.depends_on) && Array.isArray(feature.files));
+}

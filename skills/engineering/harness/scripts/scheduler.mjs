@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -84,6 +85,64 @@ function loadAwaitingFromState(integrationPath) {
   return ids;
 }
 
+function worktreePathForBranch(cwd, branch) {
+  const listed = spawnSync("git", ["worktree", "list", "--porcelain"], { cwd, encoding: "utf8" });
+  if (listed.status !== 0) return null;
+  let current = null;
+  let match = null;
+  for (const line of listed.stdout.split(/\r?\n/)) {
+    if (line.startsWith("worktree ")) current = line.slice("worktree ".length);
+    else if (line.startsWith("branch ") && current) {
+      const ref = line.slice("branch ".length);
+      if (ref === `refs/heads/${branch}` || ref === branch) match = current;
+    } else if (line === "") current = null;
+  }
+  return match;
+}
+
+function attachIntegrationWorktree(cwd, path, branch) {
+  const existing = worktreePathForBranch(cwd, branch);
+  if (existing) {
+    if (existsSync(existing)) return existing;
+    spawnSync("git", ["worktree", "prune"], { cwd, encoding: "utf8" });
+  }
+  git(cwd, "worktree", "add", path, branch);
+  return path;
+}
+
+function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+function isMergeLockStale(lockPath) {
+  if (!existsSync(lockPath)) return false;
+  try {
+    const raw = readFileSync(lockPath, "utf8").trim();
+    if (!raw) return true;
+    const data = JSON.parse(raw);
+    return !processAlive(Number(data.pid));
+  } catch {
+    return true;
+  }
+}
+
+function clearStaleMergeLock(lockPath) {
+  if (isMergeLockStale(lockPath)) rmSync(lockPath, { force: true });
+}
+
+function acquireMergeLock(lockPath) {
+  clearStaleMergeLock(lockPath);
+  const fd = openSync(lockPath, "wx");
+  writeSync(fd, `${JSON.stringify({ pid: process.pid, ts: Date.now() })}\n`);
+  return fd;
+}
+
 function readStatusFile(integrationPath) {
   const path = join(integrationPath, STATUS_REL);
   if (!existsSync(path)) return null;
@@ -150,6 +209,8 @@ async function main() {
   const events = join(runDir, "events.jsonl");
   const runLog = join(runDir, "harness-log.jsonl");
   const lockPath = join(root, ".harness", "merge.lock");
+  mkdirSync(dirname(lockPath), { recursive: true });
+  clearStaleMergeLock(lockPath);
   const event = (type, feature, extra = {}) => {
     appendFileSync(events, `${JSON.stringify({ ts: new Date().toISOString(), type, feature, ...extra })}\n`);
     // State transitions print immediately; periodic heartbeats stay on the interval.
@@ -159,7 +220,7 @@ async function main() {
       console.log(`[${clockLabel()}] ${label} · ${type}${detail ? ` · ${detail}` : ""}`);
     }
   };
-  const integration = join(root, ".worktrees", runId, "integration");
+  let integration = join(root, ".worktrees", runId, "integration");
   mkdirSync(dirname(integration), { recursive: true });
 
   let integrationBranch;
@@ -167,7 +228,7 @@ async function main() {
     const exists = spawnSync("git", ["rev-parse", "--verify", resumeFrom], { cwd: root, encoding: "utf8" });
     if (exists.status !== 0) throw new Error(`HARNESS_RESUME_FROM branch not found: ${resumeFrom}`);
     integrationBranch = resumeFrom;
-    git(root, "worktree", "add", integration, resumeFrom);
+    integration = attachIntegrationWorktree(root, integration, resumeFrom);
   } else {
     integrationBranch = `harness/${task}-${runId.slice(-15)}`;
     git(root, "worktree", "add", "-b", integrationBranch, integration, "HEAD");
@@ -178,16 +239,30 @@ async function main() {
   const failures = new Map();
   const priorStatus = readStatusFile(integration);
   const awaitingFromState = loadAwaitingFromState(integration);
+  const integrationFeaturesPath = join(integration, "docs", "specs", `${task}.features.json`);
+  const integrationById = new Map(
+    (existsSync(integrationFeaturesPath) ? readJsonFile(integrationFeaturesPath) : [])
+      .map((feature) => [feature.id, feature]),
+  );
   for (const feature of features) {
     const saved = priorStatus?.features?.[feature.id];
+    const local = integrationById.get(feature.id);
     let initial = "pending";
-    if (feature.passes === true || saved?.state === "merged") initial = "merged";
+    let unparked = false;
+    if (local?.passes === true) initial = "merged";
     else if (saved?.state === "awaiting_human" || awaitingFromState.has(feature.id)) initial = "awaiting_human";
-    else if (saved?.state === "parked") initial = "parked";
+    else if (saved?.state === "parked") {
+      initial = "pending";
+      unparked = true;
+    }
     state.set(feature.id, initial);
-    failures.set(feature.id, Number(saved?.failures) || 0);
-    if (initial !== "pending") {
-      event("feature_state", feature.id, { state: initial, resumed: true });
+    failures.set(feature.id, unparked ? 0 : (Number(saved?.failures) || 0));
+    if (initial !== "pending" || unparked) {
+      event("feature_state", feature.id, {
+        state: initial,
+        resumed: true,
+        ...(unparked ? { unparked: true } : {}),
+      });
     }
   }
 
@@ -315,9 +390,10 @@ async function main() {
     event("feature_state", id, { state: "merging" });
     let fd;
     for (let tries = 0; tries < 600 && fd === undefined; tries += 1) {
-      try { fd = openSync(lockPath, "wx"); }
+      try { fd = acquireMergeLock(lockPath); }
       catch (error) {
         if (error.code !== "EEXIST") throw error;
+        clearStaleMergeLock(lockPath);
         await new Promise((done) => setTimeout(done, 100));
       }
     }
