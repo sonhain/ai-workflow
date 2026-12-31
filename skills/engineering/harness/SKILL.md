@@ -277,6 +277,8 @@ bash <skill-dir>/scripts/test-harness.sh
 
 ## Exit codes
 
+Serial loop (`ralph-loop.mjs`, contracts without `depends_on`+`files`):
+
 | Code | Meaning |
 | --- | --- |
 | 0 | All features passing (`DONE`) |
@@ -285,20 +287,35 @@ bash <skill-dir>/scripts/test-harness.sh
 | 3 | Max loops reached with features still failing |
 | 4 | Wall-clock budget exhausted (`STOPPED: time budget`) |
 
+Parallel scheduler (`scheduler.mjs`, every feature declares `depends_on` and `files`):
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Done: every feature is `merged` or `awaiting_human` |
+| 1 | Error (invalid contract, dirty tree, missing env, merge lock timeout) |
+| 2 | At least one feature is `parked` (hit `HARNESS_FEATURE_MAX_FAILS`) |
+| 3 | Unfinished features remain (budget/loops/idle stop without parking) |
+| 4 | Wall-clock budget exhausted |
+
 ## After each exit code
 
 - **0**: Review the leftover worktree diff and `git log`. Then run
   `/verify`, `/independent-review`, `/human-approval`, and `/compound`.
-  A human merges. The harness never merges.
+  A human merges. The harness never merges to `main`. For parallel runs,
+  resolve any `awaiting_human` items via `--accept` first.
 - **1**: Read the `ERROR:` line. Fix the contract, commit leftover
   files, or repair `AGENT_CMD` / `EVAL_CMD`. Do not flip `passes` by
   hand. Re-run after the tree is clean.
-- **2**: The generator made no commit for `MAX_STUCK` rounds. Read
+- **2 (serial)**: The generator made no commit for `MAX_STUCK` rounds. Read
   `docs/specs/<task>.state.md` in the worktree, unblock the feature or
   raise `MAX_STUCK`, then re-run on a new worktree.
-- **3**: Loops ran out while features still fail. Read the latest
+- **2 (parallel)**: One or more features are parked. Inspect events and
+  status, then resume with `--resume-from` after fixing the cause.
+- **3 (serial)**: Loops ran out while features still fail. Read the latest
   `EVAL FAIL` lines, continue with a fresh `/harness` run or finish
   remaining features with `/implement`.
+- **3 (parallel)**: Features are still pending/running when the scheduler
+  stops. Resume from the integration branch or finish with `/implement`.
 - **4**: The `MAX_TOTAL_MIN` budget ran out. Read the summary and log,
   then start a fresh run or finish remaining features with `/implement`.
 
