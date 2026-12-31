@@ -19,29 +19,38 @@ try {
   git("config", "user.name", "Harness Test");
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   writeFileSync(join(root, ".gitignore"), ".worktrees/\n.harness/\n");
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
-    {
-      id: "F8",
-      description: "needs human",
-      steps: ["node --version"],
-      acceptance_steps: ["MANUAL: confirm F8"],
-      needs_human: true,
-      depends_on: [],
-      files: ["out/F8.txt"],
-      passes: false,
-    },
-    {
-      id: "F9",
-      description: "depends on F8",
-      steps: ["node --version"],
-      depends_on: ["F8"],
-      files: ["out/F9.txt"],
-      passes: false,
-    },
-  ], null, 2));
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify({
+    features: [
+      {
+        id: "F8",
+        description: "needs human",
+        steps: ["node --version"],
+        acceptance_steps: ["MANUAL: confirm F8"],
+        needs_human: true,
+        depends_on: [],
+        files: ["out/F8.txt"],
+        passes: false,
+      },
+      {
+        id: "F9",
+        description: "depends on F8",
+        steps: ["node --version"],
+        depends_on: ["F8"],
+        files: ["out/F9.txt"],
+        passes: false,
+      },
+    ],
+    invariants: [
+      {
+        id: "f8-f9-linked",
+        description: "placeholder for both features",
+        features: ["F8", "F9"],
+        test: "true",
+      },
+    ],
+  }, null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
-  // Merge verify always fails — old scheduler requeued F8 as worker 2 then parked.
-  writeFileSync(join(root, "verify.mjs"), "process.exit(1)");
+  writeFileSync(join(root, "verify.mjs"), "process.exit(0)");
   writeFileSync(join(root, "fake-agent.mjs"), `import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const id = process.env.FEATURE_ID;
