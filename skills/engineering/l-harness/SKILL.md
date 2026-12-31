@@ -77,14 +77,31 @@ Contracts with 2+ features must declare `invariants`. If validation fails,
 fix it and re-run the checker. Do not ask for approval until it prints
 `OK:`.
 
+Right after `OK:`, generate the Mermaid overview (before asking for
+approval) so the human can see dependencies, invariants, and the harness
+lane at a glance:
+
+```bash
+bash <skill-dir>/scripts/run-l-harness.sh --diagram <task>
+# or: bash <harness-skill-dir>/scripts/harness.sh <task> --diagram
+# or: node <harness-skill-dir>/scripts/diagram.mjs <task>
+```
+
+That writes `docs/specs/<task>.flow.md` and prints the path. Re-run
+`--diagram` any time (including mid-run) to refresh colours from
+`.harness/status.json` when present.
+
 **Stop.** Show a summary table of features (`id`, `description`, `steps`,
-`passes`) **and** invariants (`id`, `features`, `test`). Ask the human to
-approve or edit. Never proceed without explicit approval. For contracts
-with `depends_on` and `files`, also show a Mermaid dependency graph and a
-"can run alongside" column based on disjoint file globs.
+`passes`) **and** invariants (`id`, `features`, `test`), and point the
+human at `docs/specs/<task>.flow.md`. Ask them to approve or edit. Never
+proceed without explicit approval. The flow file already encodes
+`depends_on` arrows, dashed invariant links, and `needs_human` styling;
+for parallel contracts you may still add a short "can run alongside"
+note from disjoint `files` globs.
 
 After approval, commit the contract files `docs/specs/<task>.*` (including
-invariant test files under e.g. `invariants/`) on a work branch.
+`docs/specs/<task>.flow.md` and invariant test files under e.g.
+`invariants/`) on a work branch.
 
 ### 5. Load config and run the harness
 

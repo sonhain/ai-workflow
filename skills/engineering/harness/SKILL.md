@@ -132,6 +132,31 @@ passed.
 This repository also keeps `scripts/harness/harness.sh` as a thin
 wrapper around the skill copy, so repo-local docs still work.
 
+## Flow diagram (`--diagram`)
+
+After the contract validates, generate a Mermaid overview for humans:
+
+```bash
+bash <skill-dir>/scripts/harness.sh "$TASK" --diagram
+# same via /l-harness:
+bash <l-harness-skill-dir>/scripts/run-l-harness.sh --diagram "$TASK"
+node <skill-dir>/scripts/diagram.mjs "$TASK"
+```
+
+Writes `docs/specs/<task>.flow.md` and prints that path. The diagram
+includes one node per feature (id + short description), solid
+`depends_on` arrows (serial contracts chain by order), dashed invariant
+links labelled with invariant id/description, distinct styling for
+`needs_human` / `MANUAL:` features, and a harness-flow lane
+(Gate 1 → parallel run → merge queue + verify + invariants → Gate 2 →
+merge to uat → `/compound` → `--cleanup`). When `.harness/status.json`
+exists (repo root or newest matching integration worktree), feature
+nodes are coloured by live state and the current harness stage is
+highlighted, with a legend. Descriptions escape Mermaid-unsafe
+characters so GitHub can render the file. Gate 1 must generate this
+file right after `verify-contract` prints `OK:` (before human approval);
+`--diagram` regenerates it at any time.
+
 ## How to run
 
 From the target repository, with API keys only in environment variables
