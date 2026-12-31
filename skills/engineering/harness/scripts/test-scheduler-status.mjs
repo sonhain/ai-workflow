@@ -4,15 +4,16 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract } from "./test-contract-helpers.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "scheduler-status-"));
 const run = join(root, ".harness", "runs", "demo", "run-1");
 try {
   mkdirSync(run, { recursive: true });
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract([
     { id: "A", passes: false }, { id: "B", passes: false },
-  ]));
+  ])));
   writeFileSync(join(run, "events.jsonl"), [
     { type: "worker_start", feature: "A", worker: "w1" },
     { type: "worker_end", feature: "A", worker: "w1", durationMs: 2300 },

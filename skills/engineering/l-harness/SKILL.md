@@ -54,7 +54,12 @@ Call the Skill tool with `plan`. Write:
 - `docs/specs/<task>.features.json` from
   [templates/features-template.json](../../../templates/features-template.json).
   Every feature starts with `"passes": false`. Each feature has concrete
-  runnable `steps`.
+  runnable `steps`. With **2+ features**, the root must be
+  `{"features":[...],"invariants":[...]}` with at least one invariant.
+  Write each invariant's `test` now (Gate 1), before feature code exists —
+  e.g. `timeoutMs` vs `retries*waitMs`. Keep `MANUAL:` / real-hardware
+  checks in `acceptance_steps` with `needs_human: true`; do not put them
+  in `HARNESS_MERGE_VERIFY_CMD`.
 - `docs/specs/<task>.state.md`
 
 Call the Skill tool with `long-horizon-coding` when `docs/obligations.md`
@@ -68,17 +73,18 @@ Validate the contract first:
 node <harness-skill-dir>/scripts/verify-contract.mjs docs/specs/<task>.features.json
 ```
 
-The file must be a top-level array. If validation fails, fix it and
-re-run the checker. Do not ask for approval until it prints `OK:`.
+Contracts with 2+ features must declare `invariants`. If validation fails,
+fix it and re-run the checker. Do not ask for approval until it prints
+`OK:`.
 
-**Stop.** Show a summary table of `docs/specs/<task>.features.json`
-(`id`, `description`, `steps`, `passes`). Ask the human to approve or
-edit. Never proceed without explicit approval. For contracts with
-`depends_on` and `files`, also show a Mermaid dependency graph and a
+**Stop.** Show a summary table of features (`id`, `description`, `steps`,
+`passes`) **and** invariants (`id`, `features`, `test`). Ask the human to
+approve or edit. Never proceed without explicit approval. For contracts
+with `depends_on` and `files`, also show a Mermaid dependency graph and a
 "can run alongside" column based on disjoint file globs.
 
-After approval, commit the contract files `docs/specs/<task>.*` on a work
-branch.
+After approval, commit the contract files `docs/specs/<task>.*` (including
+invariant test files under e.g. `invariants/`) on a work branch.
 
 ### 5. Load config and run the harness
 

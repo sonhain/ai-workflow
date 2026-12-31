@@ -32,23 +32,66 @@ step.
    contract files before starting.
 4. The human approved the plan.
 
+### Contract shape
+
+Contracts with **2+ features** must be an object:
+
+```json
+{
+  "features": [ /* feature objects */ ],
+  "invariants": [
+    {
+      "id": "retry-within-timeout",
+      "description": "total call time incl. retries <= timeoutMs",
+      "features": ["F1", "F2"],
+      "test": "node invariants/retry-within-timeout.mjs"
+    }
+  ]
+}
+```
+
+`invariants` are **mandatory** when there are 2 or more features
+(`verify-contract.mjs` fails otherwise). Each invariant names ≥2 feature
+ids and a `test` command run from the integration worktree. Write those
+tests at Gate 1 (before feature code exists); they should fail until the
+named features are present. Lesson from DeepSWE-Pro: features can each
+pass their own tests and merge with no git conflict, yet together break a
+shared constraint (e.g. F1 sets `timeoutMs=5000`, F2 retries 3× with
+2000ms waits → 6000ms > timeout).
+
+A single-feature contract may still be a top-level feature array.
+
 Feature objects keep `id`, `description`, `steps`, and `passes`.
 Optional `depends_on` and `files` enable parallel scheduling when declared
 on every feature; optional positive `priority` orders ready work. Missing
 scheduling fields retain the original sequential loop. Passing workers are
 merged serially into a review branch and each merge runs
-`HARNESS_MERGE_VERIFY_CMD` or `HARNESS_CHECK_CMD`.
+`HARNESS_MERGE_VERIFY_CMD` or `HARNESS_CHECK_CMD`, then every invariant
+whose named features are all on integration (`merged` or
+`awaiting_human`). A failing invariant rolls back that merge only.
 `HARNESS_HEARTBEAT_SEC` (default 300) controls the periodic progress line;
 feature/merge/parked state changes still print immediately.
 
+### awaiting_human and merge verify
+
 A worker that finishes as `awaiting_human` (`needs_human: true` / `MANUAL:`
-steps) is **terminal for scheduling**: its branch is merged into
-integration, status becomes `awaiting_human`, it is listed in
+steps) is **terminal for scheduling** only after it **passes the same
+automated merge verify** as any other feature (no soft verify). Keep
+human-only checks out of `HARNESS_MERGE_VERIFY_CMD`: mark them with
+`MANUAL:` steps and/or `needs_human: true` / `acceptance_steps` — the
+evaluator records `EVAL AWAITING_HUMAN` and the merge check must stay
+fully automated. If merge verify or a ready invariant fails, the feature
+is rolled back and follows the normal failed path (retry/park) with the
+reason in events/status. After a successful await merge, status is
+`awaiting_human`, the feature is listed in
 `docs/specs/<task>.acceptance.md`, and the scheduler never starts another
-worker for that feature (even if merge verify warns). **Dependents do not
-run** until a human `--accept`s the feature (state must become `merged`).
-Optional `ui_steps` is an array of `{action, ...}` objects for the UI
-evaluator. The contract file must be a top-level JSON array.
+worker for it. **Dependents do not run** until a human `--accept`s the
+feature (state must become `merged`).
+
+In **serial** mode, invariants whose features all have `passes: true` run
+after each successful evaluate (parallel workers leave invariants to the
+merge step). Optional `ui_steps` is an array of `{action, ...}` objects
+for the UI evaluator.
 
 ## Find the skill directory
 

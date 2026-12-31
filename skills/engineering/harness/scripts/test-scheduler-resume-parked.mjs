@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract, featuresOf } from "./test-contract-helpers.mjs";
 
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "scheduler-resume-parked-"));
@@ -41,7 +42,7 @@ try {
   git("config", "user.name", "Harness Test");
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   writeFileSync(join(root, ".gitignore"), ".worktrees/\n.harness/\n");
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract([
     {
       id: "A",
       description: "flaky then ok",
@@ -50,7 +51,7 @@ try {
       files: ["out/A.txt"],
       passes: false,
     },
-  ], null, 2));
+  ]), null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
   writeFileSync(join(root, "verify.mjs"), "process.exit(0)");
   // Fail until RESUME_OK=1 is set (simulates a fix applied before auto-retry).
@@ -91,7 +92,7 @@ console.log(JSON.stringify(existsSync("out/" + id + ".txt")
   assert.ok(events.some((e) => e.type === "worker_start" && e.feature === "A"), "resume must retry parked features");
   assert.ok(events.some((e) => e.type === "merge_end" && e.feature === "A" && e.ok));
   const secondIntegration = second.stdout.match(/^worktree: (.+)$/m)?.[1]?.trim();
-  const resumed = JSON.parse(readFileSync(join(secondIntegration, "docs", "specs", "demo.features.json"), "utf8"));
+  const resumed = featuresOf(JSON.parse(readFileSync(join(secondIntegration, "docs", "specs", "demo.features.json"), "utf8")));
   assert.equal(resumed.find((f) => f.id === "A").passes, true);
   console.log("scheduler resume parked: OK");
 } finally {

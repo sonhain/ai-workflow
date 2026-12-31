@@ -23,17 +23,19 @@ Use [plan-template.md](./plan-template.md) as the starting shape.
 
 ## Size L
 
-Also write `docs/specs/<task>.features.json`: a non-empty array of
-features, each with `id`, `description`, `steps` (non-empty strings),
-and `"passes": false`. Start from
+Also write `docs/specs/<task>.features.json` from
 [templates/features-template.json](../../../templates/features-template.json).
-`/harness` reads this file. Do not set `passes` to true in the plan.
-The file must be a top-level JSON array, not `{ "features": [...] }`.
-For parallel harness work, add `depends_on` (feature IDs), `files` (expected
-edited-file globs), and optional positive-integer `priority`. Split shared
-registration files into a separate feature where possible. Omitting either
-`depends_on` or `files` keeps that feature in legacy sequential order.
-Before asking for approval, validate it with
+Each feature has `id`, `description`, `steps` (non-empty strings), and
+`"passes": false`. Do not set `passes` to true in the plan. With **2+
+features**, the root must be
+`{"features":[...],"invariants":[...]}` with at least one invariant
+(`id`, `description`, `features` ≥2 ids, `test` command). Write invariant
+tests at plan/Gate 1 time. A single-feature file may still be a top-level
+array. For parallel harness work, add `depends_on` (feature IDs), `files`
+(expected edited-file globs), and optional positive-integer `priority`.
+Split shared registration files into a separate feature where possible.
+Omitting either `depends_on` or `files` keeps that feature in legacy
+sequential order. Before asking for approval, validate it with
 `node <harness-skill-dir>/scripts/verify-contract.mjs docs/specs/<task>.features.json`.
 
 Example:

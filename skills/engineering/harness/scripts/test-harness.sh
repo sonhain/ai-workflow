@@ -123,7 +123,8 @@ fi
 
 features_json="$(git -C "$worktree_path" show HEAD:docs/specs/todo.features.json)"
 if ! node -e '
-  const features = JSON.parse(process.argv[1]);
+  let features = JSON.parse(process.argv[1]);
+  if (features && Array.isArray(features.features)) features = features.features;
   if (!features.every((feature) => feature.passes === true)) process.exit(1);
 ' "$features_json"; then
   echo "ERROR: worktree features are not all passing"
@@ -133,7 +134,8 @@ fi
 
 start_features="$(git -C "$clone_dir" show "${start_sha}:docs/specs/todo.features.json")"
 if ! node -e '
-  const features = JSON.parse(process.argv[1]);
+  let features = JSON.parse(process.argv[1]);
+  if (features && Array.isArray(features.features)) features = features.features;
   if (!features.every((feature) => feature.passes === false)) process.exit(1);
 ' "$start_features"; then
   echo "ERROR: starting branch features.json was changed"
@@ -143,7 +145,8 @@ fi
 
 main_features="$(git -C "$clone_dir" show main:docs/specs/todo.features.json)"
 if ! node -e '
-  const features = JSON.parse(process.argv[1]);
+  let features = JSON.parse(process.argv[1]);
+  if (features && Array.isArray(features.features)) features = features.features;
   if (!features.every((feature) => feature.passes === false)) process.exit(1);
 ' "$main_features"; then
   echo "ERROR: main features.json is not all false"

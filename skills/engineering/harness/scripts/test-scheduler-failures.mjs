@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract } from "./test-contract-helpers.mjs";
 
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
 const feature = (id, files = [`out/${id}.txt`]) => ({ id, description: id, steps: ["node verify.mjs"], depends_on: [], files, passes: false });
@@ -17,7 +18,7 @@ function scenario(name, features, agentBody, verifyBody, expectedExit) {
     git("init"); git("config", "user.email", "harness@example.test"); git("config", "user.name", "Harness Test");
     mkdirSync(join(root, "docs", "specs"), { recursive: true });
     writeFileSync(join(root, ".gitignore"), ".worktrees/\n.harness/\n");
-    writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(features));
+    writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract(features)));
     writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
     writeFileSync(join(root, "verify.mjs"), verifyBody);
     writeFileSync(join(root, "fake-agent.mjs"), `import {spawnSync} from 'node:child_process'; import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';

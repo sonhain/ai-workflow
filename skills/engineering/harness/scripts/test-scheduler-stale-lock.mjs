@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract } from "./test-contract-helpers.mjs";
 
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "scheduler-stale-lock-"));
@@ -20,7 +21,7 @@ try {
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   mkdirSync(join(root, ".harness"), { recursive: true });
   writeFileSync(join(root, ".gitignore"), ".worktrees/\n.harness/\n");
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract([
     {
       id: "A",
       description: "A",
@@ -29,7 +30,7 @@ try {
       files: ["out/A.txt"],
       passes: false,
     },
-  ], null, 2));
+  ]), null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
   writeFileSync(join(root, "verify.mjs"), "process.exit(0)");
   writeFileSync(join(root, "fake-agent.mjs"), `import { spawnSync } from "node:child_process";

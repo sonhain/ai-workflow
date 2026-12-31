@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract } from "./test-contract-helpers.mjs";
 
 const cleanup = fileURLToPath(new URL("./cleanup-worktrees.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "cleanup-worktrees-"));
@@ -64,7 +65,7 @@ try {
     { id: "C", description: "C", steps: ["x"], depends_on: [], files: ["c.txt"], passes: true },
     { id: "D", description: "D", steps: ["x"], depends_on: [], files: ["d.txt"], passes: true },
   ];
-  writeFileSync(join(integration, "docs", "specs", "demo.features.json"), JSON.stringify(features, null, 2));
+  writeFileSync(join(integration, "docs", "specs", "demo.features.json"), JSON.stringify(contract(features), null, 2));
   writeFileSync(join(integration, ".harness", "status.json"), JSON.stringify({
     task: "demo",
     branch: "harness/demo-integration",

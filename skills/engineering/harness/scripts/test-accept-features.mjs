@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract, featuresOf } from "./test-contract-helpers.mjs";
 
 const script = fileURLToPath(new URL("./accept-features.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "accept-features-"));
@@ -28,10 +29,10 @@ try {
   git("config", "user.name", "Harness Test");
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   mkdirSync(join(root, ".harness"), { recursive: true });
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract([
     { id: "A", description: "A", steps: ["node --version"], passes: false, needs_human: true, acceptance_steps: ["MANUAL: check A"] },
     { id: "B", description: "B", steps: ["node --version"], passes: false },
-  ], null, 2));
+  ]), null, 2));
   writeFileSync(join(root, ".harness", "status.json"), JSON.stringify({
     task: "demo",
     features: { A: { state: "awaiting_human", failures: 0 }, B: { state: "pending", failures: 0 } },
@@ -49,7 +50,7 @@ try {
   const ok = run("A");
   assert.equal(ok.status, 0, `${ok.stdout}\n${ok.stderr}`);
   assert.match(ok.stdout, /accepted: A/);
-  const features = JSON.parse(readFileSync(join(root, "docs", "specs", "demo.features.json"), "utf8"));
+  const features = featuresOf(JSON.parse(readFileSync(join(root, "docs", "specs", "demo.features.json"), "utf8")));
   assert.equal(features[0].passes, true);
   assert.equal(features[1].passes, false);
   assert.match(git("log", "-1", "--pretty=%s"), /^human: accept A$/);
