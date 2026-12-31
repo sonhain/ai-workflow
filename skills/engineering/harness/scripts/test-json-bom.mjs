@@ -46,6 +46,18 @@ try {
   );
   assert.match(harnessSource, /isParallelContract/);
 
+  // Scheduler status/resume must use BOM-safe readJsonFile, not raw JSON.parse(readFileSync).
+  const schedulerSource = readFileSync(join(scriptDir, "scheduler.mjs"), "utf8");
+  assert.doesNotMatch(
+    schedulerSource,
+    /JSON\.parse\(\s*readFileSync\s*\(/,
+  );
+  assert.match(schedulerSource, /function readStatusFile[\s\S]*?readJsonFile\s*\(/);
+
+  const bomStatus = join(tempDir, "status.json");
+  writeFileSync(bomStatus, `\uFEFF${JSON.stringify({ task: "demo", features: {} }, null, 2)}\n`);
+  assert.equal(readJsonFile(bomStatus).task, "demo");
+
   // Same entry harness.sh uses: BOM file must exit 0 for parallel selection.
   const mode = spawnSync(process.execPath, [
     "--input-type=module",

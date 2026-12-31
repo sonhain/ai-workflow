@@ -147,7 +147,7 @@ function readStatusFile(integrationPath) {
   const path = join(integrationPath, STATUS_REL);
   if (!existsSync(path)) return null;
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    return readJsonFile(path);
   } catch {
     return null;
   }
