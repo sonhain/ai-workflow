@@ -201,11 +201,72 @@ stuck_branches="$(count_harness_branches "$stuck")"
 if [[ "$stuck_branches" -ne 2 ]]; then
 	fail "stuck generator expected exactly one retry (2 branches), got ${stuck_branches}"$'\n'"${stuck_out}"
 fi
+if ! grep -q "RETRY: harness exited 2; starting one automatic retry on a new worktree" <<<"$stuck_out"; then
+	fail "serial stuck retry must say new worktree"$'\n'"${stuck_out}"
+fi
+if grep -q "resuming parallel run" <<<"$stuck_out"; then
+	fail "serial stuck retry must not claim parallel resume"$'\n'"${stuck_out}"
+fi
 if ! grep -q "F1" <<<"$stuck_out"; then
 	fail "stuck summary should list failing feature F1"$'\n'"${stuck_out}"
 fi
 if ! grep -q "EVAL FAIL" <<<"$stuck_out"; then
 	fail "stuck summary should include latest EVAL FAIL reasons"$'\n'"${stuck_out}"
+fi
+
+# --- parallel park retry names resume, not new worktree ---
+parallel_retry="${temp_root}/parallel-retry"
+mkdir -p "${parallel_retry}/docs/specs" "${parallel_retry}/out"
+git -C "$parallel_retry" init -b main >/dev/null
+git -C "$parallel_retry" config user.name "L-Harness Test"
+git -C "$parallel_retry" config user.email "l-harness-test@example.com"
+git -C "$parallel_retry" config commit.gpgsign false
+printf '%s\n' '.harness.env' '.worktrees/' '.harness/' >"${parallel_retry}/.gitignore"
+cat >"${parallel_retry}/docs/specs/demo.features.json" <<'EOF'
+[
+  {
+    "id": "A",
+    "description": "A",
+    "steps": ["node verify.mjs"],
+    "depends_on": [],
+    "files": ["out/A.txt"],
+    "passes": false
+  }
+]
+EOF
+printf '# State\n' >"${parallel_retry}/docs/specs/demo.state.md"
+printf 'process.exit(0)\n' >"${parallel_retry}/verify.mjs"
+cat >"${parallel_retry}/fail-agent.mjs" <<'EOF'
+process.exit(1);
+EOF
+cat >"${parallel_retry}/fake-eval.mjs" <<'EOF'
+console.log(JSON.stringify({ verdict: "FAIL", reason: "missing" }));
+EOF
+git -C "$parallel_retry" add .
+git -C "$parallel_retry" commit -m "parallel fixture" >/dev/null
+write_env "$parallel_retry" "${parallel_retry}/fail-agent.mjs" "${parallel_retry}/fake-eval.mjs"
+cat >>"${parallel_retry}/.harness.env" <<'EOF'
+HARNESS_WORKERS=1
+HARNESS_FEATURE_MAX_FAILS=1
+HARNESS_FEATURE_MAX_LOOPS=1
+HARNESS_MERGE_VERIFY_CMD=node verify.mjs
+MAX_LOOPS=2
+EOF
+set +e
+parallel_retry_out="$(
+	cd "$parallel_retry"
+	bash "$helper" demo 2>&1
+)"
+parallel_retry_status=$?
+set -e
+if [[ "$parallel_retry_status" -ne 2 ]]; then
+	fail "parallel park expected exit 2, got ${parallel_retry_status}"$'\n'"${parallel_retry_out}"
+fi
+if ! grep -q "RETRY: harness exited 2; resuming parallel run from " <<<"$parallel_retry_out"; then
+	fail "parallel retry must say resuming parallel run"$'\n'"${parallel_retry_out}"
+fi
+if grep -q "starting one automatic retry on a new worktree" <<<"$parallel_retry_out"; then
+	fail "parallel retry must not say new worktree"$'\n'"${parallel_retry_out}"
 fi
 
 # --- (e) works with no make on PATH ---

@@ -773,7 +773,21 @@ final_branch="$last_branch"
 final_output="$last_output"
 
 if [[ "$final_status" -eq 2 || "$final_status" -eq 3 ]]; then
-	echo "RETRY: harness exited ${final_status}; starting one automatic retry on a new worktree"
+	parallel_retry=0
+	if [[ -f "docs/specs/${task}.features.json" ]] && command -v node >/dev/null 2>&1; then
+		if node --input-type=module -e '
+import { pathToFileURL } from "node:url";
+const { isParallelContract } = await import(pathToFileURL(process.argv[1]).href);
+process.exit(isParallelContract(process.argv[2]) ? 0 : 1);
+' "$(to_native_path "${harness_scripts}/json-file.mjs")" "$(to_native_path "docs/specs/${task}.features.json")"; then
+			parallel_retry=1
+		fi
+	fi
+	if [[ "$parallel_retry" -eq 1 && -n "$resume_from" ]]; then
+		echo "RETRY: harness exited ${final_status}; resuming parallel run from ${resume_from}"
+	else
+		echo "RETRY: harness exited ${final_status}; starting one automatic retry on a new worktree"
+	fi
 	# harness.sh names the worktree with a one-second timestamp.
 	sleep 1
 	run_once
