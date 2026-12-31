@@ -72,6 +72,11 @@ for (let index = 0; index < data.length; index += 1) {
     fail(`${label} id must be a non-empty string`);
   }
 
+  // Same shape as TASK (letters, digits, '.', '_', '-'), allowing A-Z used by F1-style ids.
+  if (!/^[a-zA-Z0-9]+([._-][a-zA-Z0-9]+)*$/.test(item.id)) {
+    fail(`${label} id must be a slug (letters, digits, '.', '_' or '-')`);
+  }
+
   if (seenIds.has(item.id)) {
     fail(`duplicate id: ${item.id}`);
   }
