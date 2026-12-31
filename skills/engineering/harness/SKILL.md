@@ -40,6 +40,13 @@ merged serially into a review branch and each merge runs
 `HARNESS_MERGE_VERIFY_CMD` or `HARNESS_CHECK_CMD`.
 `HARNESS_HEARTBEAT_SEC` (default 300) controls the periodic progress line;
 feature/merge/parked state changes still print immediately.
+
+A worker that finishes as `awaiting_human` (`needs_human: true` / `MANUAL:`
+steps) is **terminal for scheduling**: its branch is merged into
+integration, status becomes `awaiting_human`, it is listed in
+`docs/specs/<task>.acceptance.md`, and the scheduler never starts another
+worker for that feature (even if merge verify warns). **Dependents do not
+run** until a human `--accept`s the feature (state must become `merged`).
 Optional `ui_steps` is an array of `{action, ...}` objects for the UI
 evaluator. The contract file must be a top-level JSON array.
 
