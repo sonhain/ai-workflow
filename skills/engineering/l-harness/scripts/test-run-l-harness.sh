@@ -489,6 +489,37 @@ if ! grep -q "last log:" <<<"$status_out"; then
 	fail "--status missing last log"$'\n'"${status_out}"
 fi
 
+# --- --diagram ---
+set +e
+diagram_out="$(
+	cd "$happy"
+	bash "$helper" --diagram todo
+)"
+diagram_code=$?
+set -e
+if [[ "$diagram_code" -ne 0 ]]; then
+	fail "--diagram exited ${diagram_code}"$'\n'"${diagram_out}"
+fi
+diagram_path="$(printf '%s\n' "$diagram_out" | tail -n 1)"
+if [[ ! -f "$diagram_path" ]]; then
+	fail "--diagram did not write flow.md"$'\n'"${diagram_out}"
+fi
+if ! grep -q '```mermaid' "$diagram_path"; then
+	fail "--diagram missing mermaid fence"$'\n'"$(cat "$diagram_path")"
+fi
+if ! grep -q 'subgraph features' "$diagram_path"; then
+	fail "--diagram missing features subgraph"$'\n'"$(cat "$diagram_path")"
+fi
+if ! grep -q 'f_F1\["F1' "$diagram_path"; then
+	fail "--diagram missing F1 node"$'\n'"$(cat "$diagram_path")"
+fi
+if ! grep -q 'todo-cli-coherent' "$diagram_path"; then
+	fail "--diagram missing invariant link"$'\n'"$(cat "$diagram_path")"
+fi
+if ! grep -q 'gate1\["Gate 1"\]' "$diagram_path"; then
+	fail "--diagram missing harness lane"$'\n'"$(cat "$diagram_path")"
+fi
+
 # --- --doctor ---
 set +e
 doctor_out="$(

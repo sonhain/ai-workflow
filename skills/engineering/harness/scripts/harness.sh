@@ -29,6 +29,7 @@ source "${script_dir}/resolve-agent.sh"
 
 flag_agent=""
 allow_mixed=0
+diagram_mode=0
 task=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -39,6 +40,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --allow-mixed-agents)
       allow_mixed=1
+      shift
+      ;;
+    --diagram)
+      diagram_mode=1
       shift
       ;;
     --)
@@ -84,6 +89,15 @@ state="docs/specs/${task}.state.md"
 if [[ ! -f "$features" ]]; then
   echo "ERROR: missing ${features}"
   exit 1
+fi
+
+if [[ "$diagram_mode" -eq 1 ]]; then
+  if ! node "$(to_native_path "${script_dir}/verify-contract.mjs")" "$(to_native_path "$features")"; then
+    echo "ERROR: features contract is invalid"
+    exit 1
+  fi
+  node "$(to_native_path "${script_dir}/diagram.mjs")" "$task" --root "$(to_native_path "$repo_root")"
+  exit $?
 fi
 
 if [[ ! -f "$state" ]]; then

@@ -32,6 +32,7 @@ test-harness:
 	node skills/engineering/harness/scripts/test-permission-denial.mjs
 	node skills/engineering/harness/scripts/test-json-bom.mjs
 	node skills/engineering/harness/scripts/test-verify-contract.mjs
+	node skills/engineering/harness/scripts/test-diagram.mjs
 	node skills/engineering/harness/scripts/test-parallel-contract.mjs
 	node skills/engineering/harness/scripts/test-measure-log.mjs
 	node skills/engineering/harness/scripts/test-setup-reuse.mjs
