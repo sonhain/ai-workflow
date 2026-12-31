@@ -6,7 +6,7 @@ import { appendLog, parseUsage } from "./harness-log.mjs";
 import { loadPromptEnv } from "./harness-prompt.mjs";
 import { permissionDenial } from "./permission-denial.mjs";
 import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
-import { readJsonFile } from "./json-file.mjs";
+import { readContract, writeContract } from "./json-file.mjs";
 
 const FEATURE_ID = process.env.FEATURE_ID;
 const EVAL_CMD = process.env.EVAL_CMD;
@@ -215,7 +215,8 @@ if (verify.status !== 0) {
   process.exit(1);
 }
 
-const features = readJsonFile(featureListPath);
+const contract = readContract(featureListPath);
+const features = contract.features;
 const feature = features.find((item) => item.id === FEATURE_ID);
 if (!feature) {
   fail(`FEATURE_ID not found: ${FEATURE_ID}`);
@@ -375,7 +376,7 @@ if (parsed.verdict === "PASS" && requiresStrictEvidence(feature)) {
 
 if (parsed.verdict === "PASS") {
   feature.passes = true;
-  writeFileSync(featureListPath, `${JSON.stringify(features, null, 2)}\n`);
+  writeContract(featureListPath, { ...contract, features });
   writeTierLogs(task, deriveTiers(feature, true, parsed.tiers));
   const extra = {};
   if (parsed.profile) extra.profile = parsed.profile;

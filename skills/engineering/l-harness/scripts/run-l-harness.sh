@@ -230,7 +230,8 @@ print_status() {
 		feature="$(
 			node -e '
 				const fs = require("fs");
-				const features = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+				let features = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+				if (features && Array.isArray(features.features)) features = features.features;
 				const failing = features.find((item) => item.passes !== true);
 				process.stdout.write(failing ? failing.id : "none");
 			' "$(to_native_path "$features_file")"
@@ -485,12 +486,11 @@ run_doctor() {
 			pending_info="$(
 				node --input-type=module -e '
 import { pathToFileURL } from "node:url";
-import { readFileSync } from "node:fs";
-const { isParallelContract, parseJsonText } = await import(pathToFileURL(process.argv[1]).href);
+const { isParallelContract, readContract } = await import(pathToFileURL(process.argv[1]).href);
 const path = process.argv[2];
 const maxLoops = process.argv[3];
 if (!isParallelContract(path) || !maxLoops) process.exit(0);
-const features = parseJsonText(readFileSync(path, "utf8"));
+const { features } = readContract(path);
 const pending = features.filter((f) => f.passes !== true).length;
 if (Number(maxLoops) < pending) {
   process.stdout.write(String(pending));
@@ -740,7 +740,7 @@ fi
 if [[ -n "$MAX_LOOPS" ]]; then
 	export MAX_LOOPS
 elif [[ -f "docs/specs/${task}.features.json" ]] && command -v node >/dev/null 2>&1; then
-	feature_count="$(node -e 'try { const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (Array.isArray(d)) console.log(d.length); } catch {}' "docs/specs/${task}.features.json" 2>/dev/null || true)"
+	feature_count="$(node -e 'try { let d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if (d && d.features) d=d.features; if (Array.isArray(d)) console.log(d.length); } catch {}' "docs/specs/${task}.features.json" 2>/dev/null || true)"
 	if [[ -n "$feature_count" && "$feature_count" =~ ^[1-9][0-9]*$ ]]; then
 		echo "HINT: MAX_LOOPS not set; suggested MAX_LOOPS=$((feature_count * 2)) (2 x ${feature_count} features)"
 	fi
@@ -863,7 +863,8 @@ if [[ -n "$final_worktree" && -f "${final_worktree}/docs/specs/${task}.features.
 		failing="$(
 			node -e '
 				const fs = require("fs");
-				const features = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+				let features = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+				if (features && Array.isArray(features.features)) features = features.features;
 				const ids = features.filter((feature) => feature.passes !== true).map((feature) => feature.id);
 				process.stdout.write(ids.length ? ids.join(" ") : "none");
 			' "$(to_native_path "${final_worktree}/docs/specs/${task}.features.json")"
