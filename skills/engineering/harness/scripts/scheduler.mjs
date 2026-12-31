@@ -195,6 +195,17 @@ async function main() {
   assertHarnessClean(root);
   const features = readJsonFile(featuresPath);
   const maxLoops = positive("MAX_LOOPS", 2 * features.length);
+  const pendingCount = features.filter((feature) => feature.passes !== true).length;
+  if (process.env.MAX_LOOPS && maxLoops < pendingCount) {
+    console.log(
+      `WARNING: MAX_LOOPS=${maxLoops} is below ${pendingCount} pending features; ` +
+        "in parallel mode MAX_LOOPS caps total agent rounds across workers, so the run may stop early with exit 3",
+    );
+  }
+  console.log(
+    `scheduler: task=${task} workers=${workers} pending=${pendingCount} MAX_LOOPS=${maxLoops}` +
+      (process.env.MAX_LOOPS ? " (from env)" : ` (default 2×features)`),
+  );
   const started = Date.now();
   const budgetMs = process.env.MAX_TOTAL_SEC
     ? positive("MAX_TOTAL_SEC", 1) * 1000

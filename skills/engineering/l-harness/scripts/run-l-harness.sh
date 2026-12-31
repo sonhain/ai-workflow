@@ -474,6 +474,35 @@ run_doctor() {
 			else
 				doctor_line FAIL "features contract for ${task} is invalid"
 			fi
+			# Warn when parallel MAX_LOOPS is below pending feature count (no behavior change).
+			local max_loops_env pending_info loops_warn=0
+			max_loops_env="$(
+				if [[ -f "${repo_root}/.harness.env" ]]; then
+					awk -F= '/^[[:space:]]*MAX_LOOPS=/{gsub(/[[:space:]]/,"",$2); print $2; exit}' "${repo_root}/.harness.env"
+				fi
+			)"
+			set +e
+			pending_info="$(
+				node --input-type=module -e '
+import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+const { isParallelContract, parseJsonText } = await import(pathToFileURL(process.argv[1]).href);
+const path = process.argv[2];
+const maxLoops = process.argv[3];
+if (!isParallelContract(path) || !maxLoops) process.exit(0);
+const features = parseJsonText(readFileSync(path, "utf8"));
+const pending = features.filter((f) => f.passes !== true).length;
+if (Number(maxLoops) < pending) {
+  process.stdout.write(String(pending));
+  process.exit(2);
+}
+' "$(to_native_path "${harness_scripts}/json-file.mjs")" "$(to_native_path "${repo_root}/docs/specs/${task}.features.json")" "${max_loops_env}"
+			)"
+			loops_warn=$?
+			set -e
+			if [[ "$loops_warn" -eq 2 ]]; then
+				doctor_line WARN "MAX_LOOPS=${max_loops_env} < ${pending_info} pending features; parallel mode caps total agent rounds and may exit 3 early"
+			fi
 		fi
 	fi
 

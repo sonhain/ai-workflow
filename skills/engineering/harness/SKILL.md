@@ -244,11 +244,18 @@ the file is absent. Set `HARNESS_CHECK_CMD` when the project uses a
 command other than those defaults. The harness scripts themselves do
 not call `make`.
 
-Optional positive integers: `MAX_LOOPS` (default 5), `MAX_STUCK`
+Optional positive integers: `MAX_LOOPS` (serial default 5; parallel
+default `2 × feature count` when unset), `MAX_STUCK`
 (default 2), `ROUND_TIMEOUT_SEC` (default 900), `EVAL_TIMEOUT_SEC`
 (default 600), `SETUP_TIMEOUT_SEC` (default 600), and `MAX_TOTAL_MIN`
 (wall-clock budget for the whole loop). Tests may set `MAX_TOTAL_SEC`
 as an internal override.
+
+In **parallel** mode, `MAX_LOOPS` caps the total number of **agent
+rounds across all workers**, not “features to finish”. Setting
+`MAX_LOOPS=5` with 10 pending features often stops after ~5 implemented
+features with exit 3. `--doctor` and the scheduler start banner warn when
+`MAX_LOOPS` is below the pending feature count.
 
 A timed-out agent round is a non-progress round: the harness logs it,
 discards uncommitted files in the harness worktree only, counts it
