@@ -36,7 +36,11 @@ array. For parallel harness work, add `depends_on` (feature IDs), `files`
 Split shared registration files into a separate feature where possible.
 Omitting either `depends_on` or `files` keeps that feature in legacy
 sequential order. Before asking for approval, validate it with
-`node <harness-skill-dir>/scripts/verify-contract.mjs docs/specs/<task>.features.json`.
+`node <harness-skill-dir>/scripts/verify-contract.mjs docs/specs/<task>.features.json`,
+then generate `docs/specs/<task>.flow.md` with
+`node <harness-skill-dir>/scripts/diagram.mjs <task>` (or
+`run-l-harness.sh --diagram <task>` / `harness.sh <task> --diagram`) so
+the human sees dependencies and invariants at Gate 1.
 
 Example:
 

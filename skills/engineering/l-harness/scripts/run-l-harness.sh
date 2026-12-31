@@ -26,6 +26,7 @@ to_native_path() {
 usage() {
 	echo "ERROR: usage: run-l-harness.sh <task> [--auto] [--agent agy|claude|codex|cursor] [--allow-mixed-agents] [--resume-from <branch>]"
 	echo "ERROR: usage: run-l-harness.sh --status <task>"
+	echo "ERROR: usage: run-l-harness.sh --diagram <task>"
 	echo "ERROR: usage: run-l-harness.sh --accept <id,id> --task <task>"
 	echo "ERROR: usage: run-l-harness.sh --accept <id,id> <task>"
 	echo "ERROR: usage: run-l-harness.sh --cleanup <runId> [--dry-run] [--include-integration]"
@@ -35,6 +36,7 @@ usage() {
 
 auto_flag=0
 status_mode=0
+diagram_mode=0
 doctor_mode=0
 accept_mode=0
 cleanup_mode=0
@@ -54,6 +56,10 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--status)
 			status_mode=1
+			shift
+			;;
+		--diagram)
+			diagram_mode=1
 			shift
 			;;
 		--accept)
@@ -126,6 +132,11 @@ fi
 
 if [[ -n "$task" && ! "$task" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
 	echo "ERROR: TASK must be a lowercase slug (letters, digits, '.', '_' or '-')"
+	exit 1
+fi
+
+if [[ "$diagram_mode" -eq 1 && -z "$task" ]]; then
+	echo "ERROR: --diagram requires a task slug"
 	exit 1
 fi
 
@@ -245,6 +256,24 @@ print_status() {
 if [[ "$status_mode" -eq 1 ]]; then
 	print_status
 	exit 0
+fi
+
+if [[ "$diagram_mode" -eq 1 ]]; then
+	if ! harness_scripts="$(find_harness)"; then
+		echo "ERROR: cannot find harness scripts for --diagram"
+		exit 1
+	fi
+	features_file="${repo_root}/docs/specs/${task}.features.json"
+	if [[ ! -f "$features_file" ]]; then
+		echo "ERROR: missing ${features_file}"
+		exit 1
+	fi
+	if ! node "$(to_native_path "${harness_scripts}/verify-contract.mjs")" "$(to_native_path "$features_file")"; then
+		echo "ERROR: features contract is invalid"
+		exit 1
+	fi
+	node "$(to_native_path "${harness_scripts}/diagram.mjs")" "$task" --root "$(to_native_path "$repo_root")"
+	exit $?
 fi
 
 if [[ "$accept_mode" -eq 1 ]]; then
