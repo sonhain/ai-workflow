@@ -17,12 +17,12 @@ export function permissionDenial(text) {
     }
     return `agent permission denied: ${names || denied[1]}`;
   }
-  if (/permission denied/i.test(source) || /auto-denied/i.test(source)) {
+  if (/auto-denied/i.test(source)) {
     const line = source
       .split(/\r?\n/)
       .map((item) => item.trim())
-      .find((item) => /permission denied|auto-denied|denied_actions/i.test(item));
-    return `agent permission denied: ${line || "permission denied"}`;
+      .find((item) => /auto-denied|denied_actions/i.test(item));
+    return `agent permission denied: ${line || "auto-denied"}`;
   }
   return null;
 }

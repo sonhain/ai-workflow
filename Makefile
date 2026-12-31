@@ -29,6 +29,7 @@ test-integrity:
 
 test-harness:
 	node skills/engineering/harness/scripts/test-path-normalize.mjs
+	node skills/engineering/harness/scripts/test-permission-denial.mjs
 	node skills/engineering/harness/scripts/test-json-bom.mjs
 	node skills/engineering/harness/scripts/test-verify-contract.mjs
 	node skills/engineering/harness/scripts/test-parallel-contract.mjs
@@ -40,6 +41,8 @@ test-harness:
 	node skills/engineering/harness/scripts/test-scheduler-serial.mjs
 	node skills/engineering/harness/scripts/test-scheduler-resume.mjs
 	node skills/engineering/harness/scripts/test-scheduler-stale-lock.mjs
+	node skills/engineering/harness/scripts/test-scheduler-merge-commit-fail.mjs
+	node skills/engineering/harness/scripts/test-cleanup-worktrees.mjs
 	node skills/engineering/harness/scripts/test-scheduler-resume-parked.mjs
 	node skills/engineering/harness/scripts/test-scheduler-heartbeat.mjs
 	node skills/engineering/harness/scripts/test-evaluate-first.mjs

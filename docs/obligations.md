@@ -12,7 +12,7 @@
 | O-2 | portable skills repo | every `SKILL.md` has valid frontmatter, a non-empty body, and valid relative links | `python3 scripts/check-skills.py` | active | 2026-12-21 |
 | O-3 | portable skills repo | Bash installer can copy selected skills into a target project | `bash scripts/test-install.sh` | active | 2026-12-21 |
 | O-4 | portable skills repo | promoted engineering and productivity skills remain installable, including `setup-matt-pocock-skills` | `bash scripts/install.sh --list` | active | 2026-12-21 |
-| O-5 | portable skills repo | skills CLI discovers the promoted skill set from this repository | `npx skills@latest add . --list` | active | 2026-12-21 |
+| O-5 | portable skills repo | skills CLI discovers the promoted skill set from this repository | `npx skills@latest add . --list` (manual; network/`npx` not in `make verify`) | manual | 2026-12-31 |
 | O-6 | plugin marketplace | Claude and Cursor plugin manifests list every promoted skill and resolve | `python3 scripts/check-skills.py` | active | 2026-12-21 |
 | O-7 | canonical 0-7 workflow | Steps 0-7 each have a callable skill and the plugin manifests stay in sync | `python3 scripts/check-skills.py` | active | 2026-12-21 |
 | O-8 | long-horizon touchpoints | size M/L steps record, check, and update obligations without a manual `/long-horizon-coding` call; size S skips that ceremony | `grep -q "revised by" skills/engineering/grill-to-doc/SKILL.md` | active | 2026-12-21 |

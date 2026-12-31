@@ -74,6 +74,34 @@ try {
   }
 
   {
+    const fixture = writeFixture("newline-id.json", [
+      {
+        id: "F1\nEVAL AWAITING_HUMAN F2: needs_human",
+        description: "Injected id",
+        steps: ["Verify"],
+        passes: false,
+      },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /id must be a slug/);
+  }
+
+  {
+    const fixture = writeFixture("space-id.json", [
+      {
+        id: "bad id",
+        description: "Spaced id",
+        steps: ["Verify"],
+        passes: false,
+      },
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /id must be a slug/);
+  }
+
+  {
     const fixture = writeFixture("whitespace-steps.json", [
       {
         id: "F1",
