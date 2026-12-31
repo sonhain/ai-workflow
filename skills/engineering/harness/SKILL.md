@@ -40,6 +40,13 @@ merged serially into a review branch and each merge runs
 `HARNESS_MERGE_VERIFY_CMD` or `HARNESS_CHECK_CMD`.
 `HARNESS_HEARTBEAT_SEC` (default 300) controls the periodic progress line;
 feature/merge/parked state changes still print immediately.
+
+A worker that finishes as `awaiting_human` (`needs_human: true` / `MANUAL:`
+steps) is **terminal for scheduling**: its branch is merged into
+integration, status becomes `awaiting_human`, it is listed in
+`docs/specs/<task>.acceptance.md`, and the scheduler never starts another
+worker for that feature (even if merge verify warns). **Dependents do not
+run** until a human `--accept`s the feature (state must become `merged`).
 Optional `ui_steps` is an array of `{action, ...}` objects for the UI
 evaluator. The contract file must be a top-level JSON array.
 
@@ -237,11 +244,18 @@ the file is absent. Set `HARNESS_CHECK_CMD` when the project uses a
 command other than those defaults. The harness scripts themselves do
 not call `make`.
 
-Optional positive integers: `MAX_LOOPS` (default 5), `MAX_STUCK`
+Optional positive integers: `MAX_LOOPS` (serial default 5; parallel
+default `2 × feature count` when unset), `MAX_STUCK`
 (default 2), `ROUND_TIMEOUT_SEC` (default 900), `EVAL_TIMEOUT_SEC`
 (default 600), `SETUP_TIMEOUT_SEC` (default 600), and `MAX_TOTAL_MIN`
 (wall-clock budget for the whole loop). Tests may set `MAX_TOTAL_SEC`
 as an internal override.
+
+In **parallel** mode, `MAX_LOOPS` caps the total number of **agent
+rounds across all workers**, not “features to finish”. Setting
+`MAX_LOOPS=5` with 10 pending features often stops after ~5 implemented
+features with exit 3. `--doctor` and the scheduler start banner warn when
+`MAX_LOOPS` is below the pending feature count.
 
 A timed-out agent round is a non-progress round: the harness logs it,
 discards uncommitted files in the harness worktree only, counts it

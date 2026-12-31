@@ -507,6 +507,47 @@ if ! grep -q "DOCTOR: PASS" <<<"$doctor_out"; then
 	fail "--doctor did not print DOCTOR: PASS"$'\n'"${doctor_out}"
 fi
 
+# --- doctor warns when parallel MAX_LOOPS < pending features ---
+loops_warn="${temp_root}/loops-warn"
+mkdir -p "${loops_warn}/docs/specs"
+git -C "$loops_warn" init -b main >/dev/null
+git -C "$loops_warn" config user.name "L-Harness Test"
+git -C "$loops_warn" config user.email "l-harness-test@example.com"
+git -C "$loops_warn" config commit.gpgsign false
+printf '%s\n' '.harness.env' >"${loops_warn}/.gitignore"
+cat >"${loops_warn}/docs/specs/demo.features.json" <<'EOF'
+[
+  {"id":"A","description":"A","steps":["x"],"depends_on":[],"files":["a.txt"],"passes":false},
+  {"id":"B","description":"B","steps":["x"],"depends_on":[],"files":["b.txt"],"passes":false},
+  {"id":"C","description":"C","steps":["x"],"depends_on":[],"files":["c.txt"],"passes":false}
+]
+EOF
+printf '# State\n' >"${loops_warn}/docs/specs/demo.state.md"
+git -C "$loops_warn" add .
+git -C "$loops_warn" commit -m "parallel fixture" >/dev/null
+cat >"${loops_warn}/.harness.env" <<'EOF'
+AGENT_CMD=node -e "process.exit(0)"
+EVAL_CMD=node -e "process.exit(0)"
+HARNESS_AGENT=claude
+MAX_LOOPS=1
+EOF
+set +e
+loops_warn_out="$(
+	cd "$loops_warn"
+	PATH="${cli_shims}:$PATH" bash "$helper" --doctor demo 2>&1
+)"
+loops_warn_status=$?
+set -e
+if [[ "$loops_warn_status" -ne 0 ]]; then
+	fail "--doctor loops warn exited ${loops_warn_status}"$'\n'"${loops_warn_out}"
+fi
+if ! grep -q "WARN: MAX_LOOPS=1 < 3 pending features" <<<"$loops_warn_out"; then
+	fail "--doctor missing MAX_LOOPS parallel warning"$'\n'"${loops_warn_out}"
+fi
+if ! grep -q "DOCTOR: PASS" <<<"$loops_warn_out"; then
+	fail "--doctor loops warn should still PASS"$'\n'"${loops_warn_out}"
+fi
+
 # --- --auto fills agy defaults ---
 auto_agy="${temp_root}/auto-agy"
 init_todo_repo "$auto_agy"

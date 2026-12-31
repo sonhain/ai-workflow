@@ -15,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTimed } from "./run-with-timeout.mjs";
 import { readJsonFile } from "./json-file.mjs";
+import { assertHarnessClean } from "./harness-git-gate.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(process.env.TARGET_DIR || process.cwd());
@@ -191,9 +192,20 @@ async function main() {
     encoding: "utf8",
   });
   if (contract.status !== 0) throw new Error(contract.stdout.trim() || "invalid contract");
-  if (git(root, "status", "--porcelain")) throw new Error("git status gate: working tree is dirty");
+  assertHarnessClean(root);
   const features = readJsonFile(featuresPath);
   const maxLoops = positive("MAX_LOOPS", 2 * features.length);
+  const pendingCount = features.filter((feature) => feature.passes !== true).length;
+  if (process.env.MAX_LOOPS && maxLoops < pendingCount) {
+    console.log(
+      `WARNING: MAX_LOOPS=${maxLoops} is below ${pendingCount} pending features; ` +
+        "in parallel mode MAX_LOOPS caps total agent rounds across workers, so the run may stop early with exit 3",
+    );
+  }
+  console.log(
+    `scheduler: task=${task} workers=${workers} pending=${pendingCount} MAX_LOOPS=${maxLoops}` +
+      (process.env.MAX_LOOPS ? " (from env)" : ` (default 2×features)`),
+  );
   const started = Date.now();
   const budgetMs = process.env.MAX_TOTAL_SEC
     ? positive("MAX_TOTAL_SEC", 1) * 1000
@@ -369,9 +381,23 @@ async function main() {
     reservedRounds -= loopLimit;
     const workerFeatures = readJsonFile(join(path, "docs", "specs", `${task}.features.json`));
     const passed = result.status === 0 && workerFeatures.find((item) => item.id === feature.id)?.passes === true;
-    const awaitingHuman = existsSync(join(path, "docs", "specs", `${task}.state.md`)) &&
-      readFileSync(join(path, "docs", "specs", `${task}.state.md`), "utf8")
+    const statePath = join(path, "docs", "specs", `${task}.state.md`);
+    const awaitingInState = existsSync(statePath) &&
+      readFileSync(statePath, "utf8")
         .split(/\r?\n/).some((line) => line.startsWith(`EVAL AWAITING_HUMAN ${feature.id}:`));
+    const awaitingCommit = spawnSync("git", ["log", "--pretty=%s", "-20"], { cwd: path, encoding: "utf8" })
+      .stdout.split(/\r?\n/)
+      .some((line) => line === `harness: mark ${feature.id} awaiting_human`);
+    const awaitingHuman = awaitingInState || awaitingCommit;
+    if (awaitingHuman && !awaitingInState) {
+      mkdirSync(dirname(statePath), { recursive: true });
+      appendFileSync(statePath, `EVAL AWAITING_HUMAN ${feature.id}: needs_human\n`);
+      spawnSync("git", ["add", "--", `docs/specs/${task}.state.md`], { cwd: path, encoding: "utf8" });
+      spawnSync("git", ["commit", "-m", `harness: mark ${feature.id} awaiting_human`], {
+        cwd: path,
+        encoding: "utf8",
+      });
+    }
     event("worker_end", feature.id, {
       worker: name,
       passed,
@@ -459,7 +485,11 @@ async function main() {
         .split(/\r?\n/)
         .filter((path) => path && path !== STATUS_REL.replace(/\\/g, "/"))
         .join("\n") !== "";
-      if (verified.status !== 0 || verified.timedOut || unstaged || untracked) {
+      const verifyFailed = verified.status !== 0 || verified.timedOut || unstaged || untracked;
+      // awaiting_human work is for human review: do not roll back on verify failure
+      // (that used to call failed() and re-run a 15min worker). Still require a clean
+      // conflict resolution above.
+      if (verifyFailed && !awaitingHuman) {
         git(integration, "reset", "--hard", previousHead);
         event("merge_end", id, { ok: false, reason: "verification failed or modified integration tree" });
         return false;
@@ -471,7 +501,12 @@ async function main() {
       writeFileSync(statusPath, `${JSON.stringify(statusPayload(), null, 2)}\n`);
       spawnSync("git", ["add", "-f", "--", STATUS_REL], { cwd: integration, encoding: "utf8" });
       git(integration, "commit", "-m", awaitingHuman ? `harness: await ${id}` : `harness: merge ${id}`);
-      event("merge_end", id, { ok: true, branch: integrationBranch, awaitingHuman });
+      event("merge_end", id, {
+        ok: true,
+        branch: integrationBranch,
+        awaitingHuman,
+        ...(awaitingHuman && verifyFailed ? { verifyWarned: true } : {}),
+      });
       event("feature_state", id, { state: state.get(id) });
       return true;
     } catch (error) {
@@ -534,10 +569,25 @@ async function main() {
       }
       const job = outcome.job;
       if (job.awaitingHuman) {
+        // Terminal for scheduling: never failed()→pending (that restarts the worker).
         try {
-          if (!(await merge(job, { awaitingHuman: true }))) failed(job.feature, "awaiting_human merge failed");
+          if (!(await merge(job, { awaitingHuman: true }))) {
+            state.set(job.feature.id, "awaiting_human");
+            event("feature_state", job.feature.id, {
+              state: "awaiting_human",
+              mergeFailed: true,
+              reason: "awaiting_human merge could not complete",
+            });
+            persistStatus(`harness: await ${job.feature.id}`);
+          }
         } catch (error) {
-          failed(job.feature, error.message);
+          state.set(job.feature.id, "awaiting_human");
+          event("feature_state", job.feature.id, {
+            state: "awaiting_human",
+            mergeFailed: true,
+            reason: error.message,
+          });
+          persistStatus(`harness: await ${job.feature.id}`);
         }
         continue;
       }

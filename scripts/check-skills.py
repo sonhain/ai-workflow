@@ -133,6 +133,7 @@ HARNESS_RUNTIME = (
 	"scripts/scheduler.mjs",
 	"scripts/scheduler-status.mjs",
 	"scripts/cleanup-worktrees.mjs",
+	"scripts/harness-git-gate.mjs",
 	"scripts/measure-log.mjs",
 	"scripts/run-with-timeout.mjs",
 	"scripts/harness-log.mjs",
