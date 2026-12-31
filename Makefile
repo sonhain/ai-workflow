@@ -43,6 +43,7 @@ test-harness:
 	node skills/engineering/harness/scripts/test-scheduler-stale-lock.mjs
 	node skills/engineering/harness/scripts/test-scheduler-merge-commit-fail.mjs
 	node skills/engineering/harness/scripts/test-scheduler-awaiting-no-retry.mjs
+	node skills/engineering/harness/scripts/test-harness-git-gate.mjs
 	node skills/engineering/harness/scripts/test-cleanup-worktrees.mjs
 	node skills/engineering/harness/scripts/test-scheduler-resume-parked.mjs
 	node skills/engineering/harness/scripts/test-scheduler-heartbeat.mjs

@@ -71,6 +71,7 @@ runtime_files=(
 	scheduler.mjs
 	scheduler-status.mjs
 	cleanup-worktrees.mjs
+	harness-git-gate.mjs
 	accept-features.mjs
 	measure-log.mjs
 	run-with-timeout.mjs

@@ -15,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTimed } from "./run-with-timeout.mjs";
 import { readJsonFile } from "./json-file.mjs";
+import { assertHarnessClean } from "./harness-git-gate.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(process.env.TARGET_DIR || process.cwd());
@@ -191,7 +192,7 @@ async function main() {
     encoding: "utf8",
   });
   if (contract.status !== 0) throw new Error(contract.stdout.trim() || "invalid contract");
-  if (git(root, "status", "--porcelain")) throw new Error("git status gate: working tree is dirty");
+  assertHarnessClean(root);
   const features = readJsonFile(featuresPath);
   const maxLoops = positive("MAX_LOOPS", 2 * features.length);
   const started = Date.now();

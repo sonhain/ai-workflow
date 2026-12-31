@@ -52,7 +52,7 @@ assert_installed_runtime() {
 		run-with-timeout.mjs harness-log.mjs harness-prompt.mjs setup-worktree.mjs ui-check.mjs \
 		run-in-worktree.sh worktree-helper.sh resolve-agent.sh \
 		path-normalize.mjs path-normalize.sh permission-denial.mjs \
-		cleanup-worktrees.mjs \
+		cleanup-worktrees.mjs harness-git-gate.mjs \
 		write-agy-settings.mjs install-into-project.sh; do
 		if [[ ! -f "${skill_dir}/scripts/${name}" ]]; then
 			echo "ERROR: installed skill is missing scripts/${name}"

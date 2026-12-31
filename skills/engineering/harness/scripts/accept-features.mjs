@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJsonFile } from "./json-file.mjs";
+import { assertHarnessClean } from "./harness-git-gate.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const requestedRoot = resolve(process.env.TARGET_DIR || process.cwd());
@@ -107,7 +108,11 @@ const contract = spawnSync(process.execPath, [join(scriptDir, "verify-contract.m
 });
 if (contract.status !== 0) fail(contract.stdout.trim() || "invalid contract");
 
-if (git("status", "--porcelain")) fail("git status gate: working tree is dirty");
+try {
+  assertHarnessClean(root);
+} catch (error) {
+  fail(error.message.replace(/^ERROR:\s*/, "") || "git status gate: working tree is dirty");
+}
 
 const features = readJsonFile(featuresPath);
 const byId = new Map(features.map((feature) => [feature.id, feature]));
