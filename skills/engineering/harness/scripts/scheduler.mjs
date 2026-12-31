@@ -398,8 +398,9 @@ async function main() {
       }
     }
     if (fd === undefined) throw new Error("merge lock was not released within 60 seconds");
+    let previousHead;
     try {
-      const previousHead = git(integration, "rev-parse", "HEAD");
+      previousHead = git(integration, "rev-parse", "HEAD");
       const result = spawnSync("git", ["merge", "--no-ff", "--no-commit", job.branch], {
         cwd: integration,
         encoding: "utf8",
@@ -473,6 +474,11 @@ async function main() {
       event("merge_end", id, { ok: true, branch: integrationBranch, awaitingHuman });
       event("feature_state", id, { state: state.get(id) });
       return true;
+    } catch (error) {
+      if (previousHead) {
+        spawnSync("git", ["reset", "--hard", previousHead], { cwd: integration, encoding: "utf8" });
+      }
+      throw error;
     } finally {
       closeSync(fd);
       rmSync(lockPath, { force: true });
