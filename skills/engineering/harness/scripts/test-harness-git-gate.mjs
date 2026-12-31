@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertHarnessClean, ensureHarnessExcludes, harnessStatusPorcelain } from "./harness-git-gate.mjs";
+import { contract } from "./test-contract-helpers.mjs";
 
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "harness-git-gate-"));
@@ -20,7 +21,7 @@ try {
   git("config", "user.name", "Harness Test");
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   // Intentionally NO .gitignore entries for .worktrees/ or .harness/
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract([
     {
       id: "A",
       description: "A",
@@ -29,7 +30,7 @@ try {
       files: ["out/A.txt"],
       passes: false,
     },
-  ], null, 2));
+  ]), null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
   writeFileSync(join(root, "verify.mjs"), "process.exit(0)");
   writeFileSync(join(root, "fake-agent.mjs"), `import { mkdirSync, writeFileSync } from "node:fs";

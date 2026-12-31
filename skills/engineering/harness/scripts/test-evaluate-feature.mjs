@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract, featuresOf } from "./test-contract-helpers.mjs";
 
 const evaluatePath = join(dirname(fileURLToPath(import.meta.url)), "evaluate-feature.mjs");
 const tempRoot = mkdtempSync(join(tmpdir(), "evaluate-feature-"));
@@ -42,7 +43,7 @@ function createRepo(name) {
   git(dir, ["config", "commit.gpgsign", "false"]);
   writeFileSync(
     join(dir, featuresRel),
-    `${JSON.stringify([feature("F1", false), feature("F2", false)], null, 2)}\n`,
+    `${JSON.stringify(contract([feature("F1", false), feature("F2", false)]), null, 2)}\n`,
   );
   writeFileSync(join(dir, stateRel), "Session start\n");
   writeFileSync(join(dir, "notes.txt"), "tracked notes\n");
@@ -71,7 +72,7 @@ function runEvaluate(dir, featureId, evaluatorPath) {
 }
 
 function readFeatures(dir) {
-  return JSON.parse(readFileSync(join(dir, featuresRel), "utf8"));
+  return featuresOf(JSON.parse(readFileSync(join(dir, featuresRel), "utf8")));
 }
 
 try {
@@ -87,8 +88,11 @@ try {
     const features = readFeatures(dir);
     assert.equal(features[0].passes, true);
     assert.equal(features[1].passes, false);
-    const raw = readFileSync(join(dir, featuresRel), "utf8");
-    assert.equal(raw, `${JSON.stringify(features, null, 2)}\n`);
+    const raw = JSON.parse(readFileSync(join(dir, featuresRel), "utf8"));
+    assert.deepEqual(featuresOf(raw).map((f) => ({ id: f.id, passes: f.passes })), [
+      { id: "F1", passes: true },
+      { id: "F2", passes: false },
+    ]);
   }
 
   {

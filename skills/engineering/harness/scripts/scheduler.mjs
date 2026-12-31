@@ -14,7 +14,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTimed } from "./run-with-timeout.mjs";
-import { readJsonFile } from "./json-file.mjs";
+import { readContract, readJsonFile, writeContract } from "./json-file.mjs";
 import { assertHarnessClean } from "./harness-git-gate.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -193,7 +193,9 @@ async function main() {
   });
   if (contract.status !== 0) throw new Error(contract.stdout.trim() || "invalid contract");
   assertHarnessClean(root);
-  const features = readJsonFile(featuresPath);
+  const rootContract = readContract(featuresPath);
+  const features = rootContract.features;
+  const invariants = rootContract.invariants;
   const maxLoops = positive("MAX_LOOPS", 2 * features.length);
   const pendingCount = features.filter((feature) => feature.passes !== true).length;
   if (process.env.MAX_LOOPS && maxLoops < pendingCount) {
@@ -253,8 +255,13 @@ async function main() {
   const awaitingFromState = loadAwaitingFromState(integration);
   const integrationFeaturesPath = join(integration, "docs", "specs", `${task}.features.json`);
   const integrationById = new Map(
-    (existsSync(integrationFeaturesPath) ? readJsonFile(integrationFeaturesPath) : [])
+    (existsSync(integrationFeaturesPath) ? readContract(integrationFeaturesPath).features : [])
       .map((feature) => [feature.id, feature]),
+  );
+  const passedInvariants = new Map(
+    Object.entries(priorStatus?.invariants || {})
+      .filter(([, value]) => value?.passed === true)
+      .map(([id, value]) => [id, value]),
   );
   for (const feature of features) {
     const saved = priorStatus?.features?.[feature.id];
@@ -286,6 +293,11 @@ async function main() {
   let budgetHit = false;
   let heartbeatTimer;
 
+  function onIntegration(id) {
+    const value = state.get(id);
+    return value === "merged" || value === "awaiting_human";
+  }
+
   function statusPayload() {
     return {
       task,
@@ -295,6 +307,7 @@ async function main() {
         state: state.get(feature.id),
         failures: failures.get(feature.id) || 0,
       }])),
+      invariants: Object.fromEntries([...passedInvariants.entries()]),
     };
   }
 
@@ -379,7 +392,7 @@ async function main() {
       appendFileSync(runLog, `${JSON.stringify({ ...row, worker: name, feature: feature.id })}\n`);
     }
     reservedRounds -= loopLimit;
-    const workerFeatures = readJsonFile(join(path, "docs", "specs", `${task}.features.json`));
+    const workerFeatures = readContract(join(path, "docs", "specs", `${task}.features.json`)).features;
     const passed = result.status === 0 && workerFeatures.find((item) => item.id === feature.id)?.passes === true;
     const statePath = join(path, "docs", "specs", `${task}.state.md`);
     const awaitingInState = existsSync(statePath) &&
@@ -448,7 +461,8 @@ async function main() {
       }
 
       const mergedFeaturesPath = join(integration, "docs", "specs", `${task}.features.json`);
-      const mergedFeatures = readJsonFile(mergedFeaturesPath);
+      const mergedContract = readContract(mergedFeaturesPath);
+      const mergedFeatures = mergedContract.features;
       const target = mergedFeatures.find((feature) => feature.id === id);
       if (awaitingHuman) {
         target.passes = false;
@@ -462,7 +476,7 @@ async function main() {
       } else {
         target.passes = true;
       }
-      writeFileSync(mergedFeaturesPath, `${JSON.stringify(mergedFeatures, null, 2)}\n`);
+      writeContract(mergedFeaturesPath, { ...mergedContract, features: mergedFeatures });
       git(integration, "add", "--", `docs/specs/${task}.features.json`);
       for (const path of git(integration, "diff", "--name-only", "--diff-filter=U").split(/\r?\n/).filter(Boolean)) {
         git(integration, "add", "--", path);
@@ -486,18 +500,57 @@ async function main() {
         .filter((path) => path && path !== STATUS_REL.replace(/\\/g, "/"))
         .join("\n") !== "";
       const verifyFailed = verified.status !== 0 || verified.timedOut || unstaged || untracked;
-      // awaiting_human work is for human review: do not roll back on verify failure
-      // (that used to call failed() and re-run a 15min worker). Still require a clean
-      // conflict resolution above.
-      if (verifyFailed && !awaitingHuman) {
+      // awaiting_human features must pass the same automated merge verify as any other
+      // feature. MANUAL:/needs_human checks stay out of HARNESS_MERGE_VERIFY_CMD.
+      if (verifyFailed) {
         git(integration, "reset", "--hard", previousHead);
-        event("merge_end", id, { ok: false, reason: "verification failed or modified integration tree" });
+        event("merge_end", id, {
+          ok: false,
+          reason: awaitingHuman
+            ? "awaiting_human merge verification failed or modified integration tree"
+            : "verification failed or modified integration tree",
+        });
         return false;
+      }
+
+      // Tentatively mark on-integration so invariant readiness can see this feature.
+      state.set(id, awaitingHuman ? "awaiting_human" : "merged");
+      const readyInvariants = invariants.filter((item) =>
+        item.features.includes(id) &&
+        item.features.every((featureId) => onIntegration(featureId)) &&
+        !passedInvariants.has(item.id),
+      );
+      for (const item of readyInvariants) {
+        console.log(`[${clockLabel()}] ${id} · invariant · ${item.id}`);
+        event("invariant_start", id, { invariant: item.id, features: item.features });
+        const invResult = await runTimed(item.test, {
+          cwd: integration,
+          env: { ...process.env, INVARIANT_ID: item.id },
+          timeoutSec: positive("EVAL_TIMEOUT_SEC", 600),
+          capture: true,
+        });
+        const invDirty = spawnSync("git", ["diff", "--quiet"], { cwd: integration }).status !== 0;
+        if (invResult.status !== 0 || invResult.timedOut || invDirty) {
+          git(integration, "reset", "--hard", previousHead);
+          state.set(id, "pending");
+          const reason = `invariant ${item.id} failed` +
+            (invResult.timedOut ? " (timed out)" : "") +
+            (invDirty ? " (modified integration tree)" : "");
+          event("invariant_end", id, { invariant: item.id, ok: false, reason });
+          event("merge_end", id, { ok: false, reason, invariant: item.id });
+          console.log(`[${clockLabel()}] ${id} · invariant_failed · ${item.id}`);
+          return false;
+        }
+        passedInvariants.set(item.id, {
+          passed: true,
+          at: new Date().toISOString(),
+          afterFeature: id,
+        });
+        event("invariant_end", id, { invariant: item.id, ok: true });
       }
 
       const statusPath = join(integration, STATUS_REL);
       mkdirSync(dirname(statusPath), { recursive: true });
-      state.set(id, awaitingHuman ? "awaiting_human" : "merged");
       writeFileSync(statusPath, `${JSON.stringify(statusPayload(), null, 2)}\n`);
       spawnSync("git", ["add", "-f", "--", STATUS_REL], { cwd: integration, encoding: "utf8" });
       git(integration, "commit", "-m", awaitingHuman ? `harness: await ${id}` : `harness: merge ${id}`);
@@ -505,13 +558,16 @@ async function main() {
         ok: true,
         branch: integrationBranch,
         awaitingHuman,
-        ...(awaitingHuman && verifyFailed ? { verifyWarned: true } : {}),
+        invariants: readyInvariants.map((item) => item.id),
       });
       event("feature_state", id, { state: state.get(id) });
       return true;
     } catch (error) {
       if (previousHead) {
         spawnSync("git", ["reset", "--hard", previousHead], { cwd: integration, encoding: "utf8" });
+      }
+      if (state.get(id) === "merged" || state.get(id) === "awaiting_human" || state.get(id) === "merging") {
+        state.set(id, "pending");
       }
       throw error;
     } finally {
@@ -569,25 +625,14 @@ async function main() {
       }
       const job = outcome.job;
       if (job.awaitingHuman) {
-        // Terminal for scheduling: never failed()→pending (that restarts the worker).
+        // Merge verify + invariants are hard. On failure, use the normal failed()
+        // path (retry/park) — do not keep a half-merged awaiting_human state.
         try {
           if (!(await merge(job, { awaitingHuman: true }))) {
-            state.set(job.feature.id, "awaiting_human");
-            event("feature_state", job.feature.id, {
-              state: "awaiting_human",
-              mergeFailed: true,
-              reason: "awaiting_human merge could not complete",
-            });
-            persistStatus(`harness: await ${job.feature.id}`);
+            failed(job.feature, "awaiting_human merge verification or invariant failed");
           }
         } catch (error) {
-          state.set(job.feature.id, "awaiting_human");
-          event("feature_state", job.feature.id, {
-            state: "awaiting_human",
-            mergeFailed: true,
-            reason: error.message,
-          });
-          persistStatus(`harness: await ${job.feature.id}`);
+          failed(job.feature, error.message);
         }
         continue;
       }

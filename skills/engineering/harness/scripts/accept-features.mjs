@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readJsonFile } from "./json-file.mjs";
+import { readContract, readJsonFile, writeContract } from "./json-file.mjs";
 import { assertHarnessClean } from "./harness-git-gate.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -114,13 +114,14 @@ try {
   fail(error.message.replace(/^ERROR:\s*/, "") || "git status gate: working tree is dirty");
 }
 
-const features = readJsonFile(featuresPath);
+const featureContract = readContract(featuresPath);
+const features = featureContract.features;
 const byId = new Map(features.map((feature) => [feature.id, feature]));
 for (const id of ids) {
   if (!byId.has(id)) fail(`unknown feature id: ${id}`);
   byId.get(id).passes = true;
 }
-writeFileSync(featuresPath, `${JSON.stringify(features, null, 2)}\n`);
+writeContract(featuresPath, { ...featureContract, features });
 
 const statePath = join(root, "docs", "specs", `${task}.state.md`);
 if (existsSync(statePath)) {

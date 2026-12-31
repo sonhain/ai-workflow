@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { readJsonFile } from "./json-file.mjs";
+import { readContract, readJsonFile } from "./json-file.mjs";
 import { samePath } from "./path-normalize.mjs";
 
 const root = resolve(process.env.TARGET_DIR || process.cwd());
@@ -88,7 +88,7 @@ function loadFeatures(integrationPath, task) {
   const featuresPath = join(integrationPath, "docs", "specs", `${task}.features.json`);
   if (!existsSync(featuresPath)) return [];
   try {
-    return readJsonFile(featuresPath);
+    return readContract(featuresPath).features;
   } catch {
     return [];
   }

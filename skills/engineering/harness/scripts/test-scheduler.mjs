@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract } from "./test-contract-helpers.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "parallel-harness-"));
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
@@ -17,7 +18,7 @@ function feature(id, depends_on = [], files = [`out/${id}.txt`]) {
 function fixture(features, verifyCode = "process.exit(0)") {
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   writeFileSync(join(root, ".gitignore"), ".worktrees/\n.harness/\n");
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(features, null, 2));
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract(features), null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
   writeFileSync(join(root, "verify.mjs"), verifyCode);
   writeFileSync(join(root, "fake-agent.mjs"), `import {spawnSync} from 'node:child_process'; import {mkdirSync,writeFileSync} from 'node:fs';

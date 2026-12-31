@@ -29,27 +29,67 @@ function validItem(id, passes) {
   };
 }
 
+function inv(id, featureIds, test = "node invariants/check.mjs") {
+  return {
+    id,
+    description: `Invariant ${id}`,
+    features: featureIds,
+    test,
+  };
+}
+
+function multi(features, invariants) {
+  return { features, invariants };
+}
+
 try {
   {
-    const fixture = writeFixture("normal.json", [
-      validItem("F1", true),
-      validItem("F2", false),
-      validItem("F3", false),
-    ]);
+    const fixture = writeFixture("single-array.json", [validItem("F1", true)]);
     const result = runVerifier(fixture);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), "OK: 1/3 features passing");
+    assert.equal(result.stdout.trim(), "OK: 1/1 features passing");
   }
 
   {
-    const fixture = writeFixture("boundary.json", [
+    const fixture = writeFixture("array-two-no-invariants.json", [
+      validItem("F1", true),
+      validItem("F2", false),
+    ]);
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /2\+ features must use/);
+  }
+
+  {
+    const fixture = writeFixture("object-two-no-invariants.json", multi([
+      validItem("F1", true),
+      validItem("F2", false),
+    ], []));
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /require at least one cross-feature invariant/);
+  }
+
+  {
+    const fixture = writeFixture("normal.json", multi([
+      validItem("F1", true),
+      validItem("F2", false),
+      validItem("F3", false),
+    ], [inv("shared-ok", ["F1", "F2"])]));
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout.trim(), /^OK: 1\/3 features passing; 1 invariant\(s\)$/);
+  }
+
+  {
+    const fixture = writeFixture("boundary.json", multi([
       validItem("F1", true),
       validItem("F2", true),
       validItem("F3", true),
-    ]);
+    ], [inv("all-ok", ["F1", "F2", "F3"])]));
     const result = runVerifier(fixture);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), "OK: 3/3 features passing");
+    assert.match(result.stdout.trim(), /^OK: 3\/3 features passing; 1 invariant\(s\)$/);
   }
 
   {
@@ -130,10 +170,10 @@ try {
   }
 
   {
-    const fixture = writeFixture("duplicate-id.json", [
+    const fixture = writeFixture("duplicate-id.json", multi([
       validItem("F1", false),
       validItem("F1", true),
-    ]);
+    ], [inv("dup-feat", ["F1", "F1"])]));
     const result = runVerifier(fixture);
     assert.equal(result.status, 1);
     assert.ok(result.stdout.trim().startsWith("ERROR:"), result.stdout);
@@ -167,17 +207,16 @@ try {
   }
 
   {
-    const fixture = writeFixture("wrapper-object.json", {
+    const fixture = writeFixture("wrapper-object-single.json", {
       features: [validItem("F1", false)],
     });
     const result = runVerifier(fixture);
-    assert.equal(result.status, 1);
-    assert.ok(result.stdout.includes("top-level array"), result.stdout);
-    assert.ok(result.stdout.includes("{\"features\":[...]}"), result.stdout);
+    assert.equal(result.status, 0, result.stdout);
+    assert.equal(result.stdout.trim(), "OK: 0/1 features passing");
   }
 
   {
-    const fixture = writeFixture("integration-valid.json", [
+    const fixture = writeFixture("integration-valid.json", multi([
       {
         ...validItem("F1", false),
         kind: "integration",
@@ -196,10 +235,10 @@ try {
         ],
         needs_human: true,
       },
-    ]);
+    ], [inv("cli-and-ui", ["F1", "F2"], "node invariants/cli-ui.mjs")]));
     const result = runVerifier(fixture);
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.equal(result.stdout.trim(), "OK: 0/2 features passing");
+    assert.match(result.stdout.trim(), /^OK: 0\/2 features passing; 1 invariant\(s\)$/);
   }
 
   {
@@ -250,6 +289,59 @@ try {
     const result = runVerifier(fixture);
     assert.equal(result.status, 1);
     assert.ok(result.stdout.includes("requires"), result.stdout);
+  }
+
+  {
+    const fixture = writeFixture("inv-one-feature.json", multi(
+      [validItem("F1", false), validItem("F2", false)],
+      [inv("too-narrow", ["F1"])],
+    ));
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /at least 2 feature ids/);
+  }
+
+  {
+    const fixture = writeFixture("inv-unknown-feature.json", multi(
+      [validItem("F1", false), validItem("F2", false)],
+      [inv("bad-ref", ["F1", "F9"])],
+    ));
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /unknown feature id: F9/);
+  }
+
+  {
+    const fixture = writeFixture("inv-bad-slug.json", multi(
+      [validItem("F1", false), validItem("F2", false)],
+      [{ ...inv("BadId", ["F1", "F2"]) }],
+    ));
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /lowercase slug/);
+  }
+
+  {
+    const fixture = writeFixture("inv-missing-test.json", multi(
+      [validItem("F1", false), validItem("F2", false)],
+      [{ id: "no-test", description: "x", features: ["F1", "F2"] }],
+    ));
+    const result = runVerifier(fixture);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /test must be a non-empty/);
+  }
+
+  {
+    const bomPath = join(tempDir, "bom-contract.json");
+    writeFileSync(
+      bomPath,
+      `\uFEFF${JSON.stringify(multi(
+        [validItem("F1", false), validItem("F2", false)],
+        [inv("bom-ok", ["F1", "F2"])],
+      ), null, 2)}\n`,
+    );
+    const result = runVerifier(bomPath);
+    assert.equal(result.status, 0, result.stdout);
   }
 
   console.log("OK: all contract verifier tests passed");

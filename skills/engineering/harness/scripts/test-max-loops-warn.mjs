@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract } from "./test-contract-helpers.mjs";
 
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "max-loops-warn-"));
@@ -27,7 +28,7 @@ try {
     files: [`out/${id}.txt`],
     passes: false,
   }));
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(features, null, 2));
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract(features), null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
   writeFileSync(join(root, "verify.mjs"), "process.exit(0)");
   writeFileSync(join(root, "fake-agent.mjs"), `import { mkdirSync, writeFileSync } from "node:fs";

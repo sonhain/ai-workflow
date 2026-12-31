@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { killProcessGroup, resolveBash } from "./run-with-timeout.mjs";
-import { parseJsonText, readJsonFile } from "./json-file.mjs";
+import { parseJsonText, readContract } from "./json-file.mjs";
 
 const INSTALL_HINT =
   "Playwright is not installed in this project. Install it with: npm i -D @playwright/test && npx playwright install chromium";
@@ -71,7 +71,7 @@ function loadSteps(args) {
   if (!existsSync(featuresPath)) {
     return null;
   }
-  const features = readJsonFile(featuresPath);
+  const { features } = readContract(featuresPath);
   const feature = features.find((item) => item.id === FEATURE_ID);
   return feature?.ui_steps ?? null;
 }

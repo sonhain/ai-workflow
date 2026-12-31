@@ -516,11 +516,16 @@ git -C "$loops_warn" config user.email "l-harness-test@example.com"
 git -C "$loops_warn" config commit.gpgsign false
 printf '%s\n' '.harness.env' >"${loops_warn}/.gitignore"
 cat >"${loops_warn}/docs/specs/demo.features.json" <<'EOF'
-[
-  {"id":"A","description":"A","steps":["x"],"depends_on":[],"files":["a.txt"],"passes":false},
-  {"id":"B","description":"B","steps":["x"],"depends_on":[],"files":["b.txt"],"passes":false},
-  {"id":"C","description":"C","steps":["x"],"depends_on":[],"files":["c.txt"],"passes":false}
-]
+{
+  "features": [
+    {"id":"A","description":"A","steps":["x"],"depends_on":[],"files":["a.txt"],"passes":false},
+    {"id":"B","description":"B","steps":["x"],"depends_on":[],"files":["b.txt"],"passes":false},
+    {"id":"C","description":"C","steps":["x"],"depends_on":[],"files":["c.txt"],"passes":false}
+  ],
+  "invariants": [
+    {"id":"abc-coexist","description":"fixture","features":["A","B","C"],"test":"true"}
+  ]
+}
 EOF
 printf '# State\n' >"${loops_warn}/docs/specs/demo.state.md"
 git -C "$loops_warn" add .

@@ -101,7 +101,8 @@ process.exit(1);
 `;
 }
 
-const features = JSON.parse(readFileSync(featuresPath, "utf8"));
+const rawContract = JSON.parse(readFileSync(featuresPath, "utf8"));
+const features = Array.isArray(rawContract) ? rawContract : (rawContract.features || []);
 const progress = readFileSync(statePath, "utf8");
 const failing = features.find((feature) => feature.passes === false);
 if (!failing) {

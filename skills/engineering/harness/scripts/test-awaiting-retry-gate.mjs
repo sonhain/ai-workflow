@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureHarnessExcludes, assertHarnessClean } from "./harness-git-gate.mjs";
+import { contract } from "./test-contract-helpers.mjs";
 
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "awaiting-retry-gate-"));
@@ -45,7 +46,7 @@ try {
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   // No .gitignore for .worktrees/.harness — desk-pilot retry died on exit 3 without that.
   assert.equal(existsSync(join(root, ".gitignore")), false);
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract([
     {
       id: "F8",
       description: "needs human",
@@ -64,7 +65,7 @@ try {
       files: ["out/B.txt"],
       passes: false,
     },
-  ], null, 2));
+  ]), null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
   writeFileSync(join(root, "verify.mjs"), "process.exit(0)");
   // Per-feature outputs only — shared agent-runs.log would conflict under parallel merge.

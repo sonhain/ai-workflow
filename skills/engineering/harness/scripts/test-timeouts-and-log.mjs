@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { featuresOf } from "./test-contract-helpers.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const loopPath = join(scriptDir, "ralph-loop.mjs");
@@ -148,7 +149,7 @@ console.log(JSON.stringify({ verdict: "PASS", reason: "should not finish" }));
     });
     assert.equal(result.status, 2, result.stderr || result.stdout);
     assert.ok(result.stdout.includes("FAIL: F1 - evaluator timed out after 1s"), result.stdout);
-    const features = JSON.parse(readFileSync(join(dir, featuresRel), "utf8"));
+    const features = featuresOf(JSON.parse(readFileSync(join(dir, featuresRel), "utf8")));
     assert.equal(features[0].passes, false);
     const state = readFileSync(join(dir, stateRel), "utf8");
     assert.ok(state.includes("EVAL TIMEOUT F1"), state);

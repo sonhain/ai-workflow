@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { samePath } from "./path-normalize.mjs";
+import { contract, featuresOf } from "./test-contract-helpers.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const scheduler = join(scriptDir, "scheduler.mjs");
@@ -45,7 +46,7 @@ try {
   git("config", "user.name", "Harness Test");
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   writeFileSync(join(root, ".gitignore"), ".worktrees/\n.harness/\n");
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract([
     {
       id: "A",
       description: "manual A",
@@ -64,7 +65,7 @@ try {
       files: ["out/B.txt"],
       passes: false,
     },
-  ], null, 2));
+  ]), null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
   writeFileSync(join(root, "verify.mjs"), "process.exit(0)");
   writeFileSync(join(root, "fake-agent.mjs"), `import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -98,7 +99,7 @@ if (id === "A" && existsSync("out/A.txt")) {
   assert.match(first.stdout, /awaiting_human: A/);
   assert.match(first.stdout, /unfinished: B/);
 
-  const beforeAccept = JSON.parse(readFileSync(join(integration, "docs", "specs", "demo.features.json"), "utf8"));
+  const beforeAccept = featuresOf(JSON.parse(readFileSync(join(integration, "docs", "specs", "demo.features.json"), "utf8")));
   assert.equal(beforeAccept.find((f) => f.id === "A").passes, false);
   assert.equal(beforeAccept.find((f) => f.id === "B").passes, false);
 
@@ -113,16 +114,16 @@ if (id === "A" && existsSync("out/A.txt")) {
   const acceptedWorktree = accepted.stdout.match(/^worktree: (.+)$/m)?.[1]?.trim();
   assert.ok(samePath(acceptedWorktree, integration), accepted.stdout);
 
-  const afterAccept = JSON.parse(readFileSync(join(integration, "docs", "specs", "demo.features.json"), "utf8"));
+  const afterAccept = featuresOf(JSON.parse(readFileSync(join(integration, "docs", "specs", "demo.features.json"), "utf8")));
   assert.equal(afterAccept.find((f) => f.id === "A").passes, true, "accept must set passes on integration");
   assert.equal(afterAccept.find((f) => f.id === "B").passes, false);
-  const mainFeatures = JSON.parse(readFileSync(join(root, "docs", "specs", "demo.features.json"), "utf8"));
+  const mainFeatures = featuresOf(JSON.parse(readFileSync(join(root, "docs", "specs", "demo.features.json"), "utf8")));
   assert.equal(mainFeatures.find((f) => f.id === "A").passes, false, "main checkout must stay unchanged");
 
   const second = runScheduler({ HARNESS_RESUME_FROM: branch });
   assert.equal(second.status, 0, `${second.stdout}\n${second.stderr}`);
   const secondIntegration = second.stdout.match(/^worktree: (.+)$/m)?.[1]?.trim();
-  const resumed = JSON.parse(readFileSync(join(secondIntegration, "docs", "specs", "demo.features.json"), "utf8"));
+  const resumed = featuresOf(JSON.parse(readFileSync(join(secondIntegration, "docs", "specs", "demo.features.json"), "utf8")));
   assert.equal(resumed.find((f) => f.id === "A").passes, true);
   assert.equal(resumed.find((f) => f.id === "B").passes, true, "B should merge after A is accepted");
   const eventsPath = second.stdout.match(/^events: (.+)$/m)?.[1]?.trim();

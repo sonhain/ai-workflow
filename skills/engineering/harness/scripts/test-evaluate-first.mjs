@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract, featuresOf } from "./test-contract-helpers.mjs";
 
 const loopPath = join(dirname(fileURLToPath(import.meta.url)), "ralph-loop.mjs");
 const root = mkdtempSync(join(tmpdir(), "evaluate-first-"));
@@ -19,7 +20,7 @@ try {
   git("config", "user.email", "harness@example.test");
   git("config", "user.name", "Harness Test");
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
-  writeFileSync(join(root, "docs", "specs", `${TASK}.features.json`), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", `${TASK}.features.json`), JSON.stringify(contract([
     {
       id: "F1",
       description: "already implemented",
@@ -28,7 +29,7 @@ try {
       files: ["out/F1.txt"],
       passes: false,
     },
-  ], null, 2));
+  ]), null, 2));
   writeFileSync(join(root, "docs", "specs", `${TASK}.state.md`), "# State\n");
   mkdirSync(join(root, "out"), { recursive: true });
   writeFileSync(join(root, "out", "F1.txt"), "ready");
@@ -63,7 +64,7 @@ if (existsSync("out/F1.txt")) {
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   assert.match(result.stdout, /evaluate-first|DONE:/);
   assert.equal(existsSync(join(root, "agent-ran.log")), false, "generator must be skipped");
-  const features = JSON.parse(readFileSync(join(root, "docs", "specs", `${TASK}.features.json`), "utf8"));
+  const features = featuresOf(JSON.parse(readFileSync(join(root, "docs", "specs", `${TASK}.features.json`), "utf8")));
   assert.equal(features[0].passes, true);
   console.log("evaluate-first: OK");
 } finally {

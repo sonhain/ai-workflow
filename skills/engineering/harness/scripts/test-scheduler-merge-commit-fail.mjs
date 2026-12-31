@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contract, featuresOf } from "./test-contract-helpers.mjs";
 
 const scheduler = fileURLToPath(new URL("./scheduler.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "scheduler-merge-commit-fail-"));
@@ -21,7 +22,7 @@ try {
   mkdirSync(join(root, "docs", "specs"), { recursive: true });
   mkdirSync(join(root, ".git", "hooks"), { recursive: true });
   writeFileSync(join(root, ".gitignore"), ".worktrees/\n.harness/\n");
-  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify([
+  writeFileSync(join(root, "docs", "specs", "demo.features.json"), JSON.stringify(contract([
     {
       id: "A",
       description: "A",
@@ -30,7 +31,7 @@ try {
       files: ["out/A.txt"],
       passes: false,
     },
-  ], null, 2));
+  ]), null, 2));
   writeFileSync(join(root, "docs", "specs", "demo.state.md"), "# State\n");
   writeFileSync(join(root, "verify.mjs"), "process.exit(0)");
   writeFileSync(join(root, "fake-agent.mjs"), `import { spawnSync } from "node:child_process";
@@ -85,7 +86,7 @@ exit 0
   const branch = first.stdout.match(/^branch: (.+)$/m)?.[1]?.trim();
   assert.ok(integration && branch, first.stdout);
 
-  const featuresAfter = JSON.parse(readFileSync(join(integration, "docs", "specs", "demo.features.json"), "utf8"));
+  const featuresAfter = featuresOf(JSON.parse(readFileSync(join(integration, "docs", "specs", "demo.features.json"), "utf8")));
   assert.equal(featuresAfter.find((f) => f.id === "A").passes, false, "passes must stay false after failed merge commit");
   assert.equal(
     spawnSync("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: integration }).status,
@@ -106,9 +107,9 @@ exit 0
   assert.equal(resumed.status, 0, `${resumed.stdout}\n${resumed.stderr}`);
   const secondIntegration = resumed.stdout.match(/^worktree: (.+)$/m)?.[1]?.trim();
   assert.ok(secondIntegration);
-  const resumedFeatures = JSON.parse(
+  const resumedFeatures = featuresOf(JSON.parse(
     readFileSync(join(secondIntegration, "docs", "specs", "demo.features.json"), "utf8"),
-  );
+  ));
   assert.equal(resumedFeatures.find((f) => f.id === "A").passes, true);
   assert.ok(existsSync(join(secondIntegration, "out", "A.txt")));
   console.log("scheduler merge commit fail: OK");

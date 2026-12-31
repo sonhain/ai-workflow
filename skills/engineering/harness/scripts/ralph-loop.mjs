@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -15,7 +15,7 @@ import { loadPromptEnv, resolveSkillDir } from "./harness-prompt.mjs";
 import { samePath } from "./path-normalize.mjs";
 import { permissionDenial } from "./permission-denial.mjs";
 import { parsePositiveInt, resolveBash, runTimed } from "./run-with-timeout.mjs";
-import { readJsonFile } from "./json-file.mjs";
+import { readContract, writeContract } from "./json-file.mjs";
 
 const TARGET_DIR = process.env.TARGET_DIR ?? process.cwd();
 const TASK = process.env.TASK;
@@ -85,8 +85,16 @@ function gitStatusPorcelain() {
   return result.stdout;
 }
 
+function readContractFile() {
+  return readContract(featureListPath);
+}
+
 function readFeatures() {
-  return readJsonFile(featureListPath);
+  return readContractFile().features;
+}
+
+function readInvariants() {
+  return readContractFile().invariants;
 }
 
 const awaitingHumanIds = new Set();
@@ -317,6 +325,55 @@ async function evaluateFirstFailingFeature(round) {
   process.exit(1);
 }
 
+/**
+ * Serial-mode cross-feature invariants: when every named feature has
+ * passes:true, run the invariant command. On failure, roll back the
+ * newly-passed feature ids and stop. Parallel mode also enforces these at
+ * merge time (including awaiting_human once landed on integration).
+ */
+async function enforceReadyInvariants(newlyPassedIds = []) {
+  // Parallel workers set FEATURE_ID; the scheduler runs invariants at merge time
+  // (including awaiting_human once landed). Serial mode enforces here.
+  if (FEATURE_ID) return;
+  const contract = readContractFile();
+  const byId = new Map(contract.features.map((feature) => [feature.id, feature]));
+  for (const item of contract.invariants) {
+    if (!item.features.every((featureId) => byId.get(featureId)?.passes === true)) {
+      continue;
+    }
+    console.log(`invariant: ${item.id}`);
+    const result = await runTimed(item.test, {
+      cwd: TARGET_DIR,
+      env: { ...process.env, INVARIANT_ID: item.id },
+      timeoutSec: EVAL_TIMEOUT_SEC,
+      capture: true,
+    });
+    const dirty = gitStatusPorcelain().trim() !== "";
+    if (result.status === 0 && !result.timedOut && !dirty) {
+      continue;
+    }
+    for (const featureId of newlyPassedIds) {
+      if (!item.features.includes(featureId)) continue;
+      const feature = byId.get(featureId);
+      if (feature) feature.passes = false;
+    }
+    writeContract(featureListPath, contract);
+    appendFileSync(
+      progressPath,
+      `INVARIANT FAIL ${item.id}: after ${newlyPassedIds.join(",") || "features"}\n`,
+    );
+    commitFiles(
+      [featureListRel, progressRel],
+      `harness: invariant ${item.id} failed`,
+    );
+    fail(
+      `invariant ${item.id} failed` +
+        (result.timedOut ? " (timed out)" : "") +
+        (dirty ? " (modified worktree)" : ""),
+    );
+  }
+}
+
 MAX_LOOPS = readPositive("MAX_LOOPS", 5);
 MAX_STUCK = readPositive("MAX_STUCK", 2);
 ROUND_TIMEOUT_SEC = readPositive("ROUND_TIMEOUT_SEC", 900);
@@ -372,7 +429,12 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
     process.env.HARNESS_EVALUATE_FIRST === "1" &&
     firstFailingFeature()
   ) {
+    const beforeEval = passesById(readFeatures());
     await evaluateFirstFailingFeature(0);
+    const newlyPassed = readFeatures()
+      .filter((feature) => feature.passes === true && beforeEval.get(feature.id) === false)
+      .map((feature) => feature.id);
+    await enforceReadyInvariants(newlyPassed);
     if (verifyContract()) {
       finish(0, "DONE: evaluate-first marked features passing");
     }
@@ -450,7 +512,12 @@ for (let round = 1; round <= MAX_LOOPS; round += 1) {
   commitFiles([harnessLogRel], `harness: record agent round ${round}`);
 
   if (EVAL_CMD) {
+    const beforeEval = passesById(readFeatures());
     await evaluateFirstFailingFeature(round);
+    const newlyPassed = readFeatures()
+      .filter((feature) => feature.passes === true && beforeEval.get(feature.id) === false)
+      .map((feature) => feature.id);
+    await enforceReadyInvariants(newlyPassed);
   }
 
   if (verifyContract() || (FEATURE_ID && !firstFailingFeature())) {
