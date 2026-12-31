@@ -1,30 +1,44 @@
-[
-  {
-    "id": "F1",
-    "description": "Add a todo",
-    "steps": [
-      "Run `node src/todo.mjs add \"Buy milk\"` and confirm the command exits 0",
-      "Run `node src/todo.mjs list` and confirm the new todo appears with its title",
-      "Run `node src/todo.mjs add \"\"` and `node src/todo.mjs add \"   \"` and confirm both exit 1"
-    ],
-    "passes": false
-  },
-  {
-    "id": "F2",
-    "description": "List todos",
-    "steps": [
-      "Add at least one todo, then run `node src/todo.mjs list`",
-      "Confirm each stored todo is printed with its id, title, and done status"
-    ],
-    "passes": false
-  },
-  {
-    "id": "F3",
-    "description": "Mark a todo done",
-    "steps": [
-      "Add a todo, then run `node src/todo.mjs done <id>` for that todo",
-      "Run `node src/todo.mjs list` and confirm the todo is shown as done"
-    ],
-    "passes": false
-  }
-]
+{
+  "features": [
+    {
+      "id": "F1",
+      "description": "Add a todo",
+      "steps": [
+        "Run `node src/todo.mjs add \"Buy milk\"` and confirm the command exits 0",
+        "Run `node src/todo.mjs list` and confirm the new todo appears with its title",
+        "Run `node src/todo.mjs add \"\"` and `node src/todo.mjs add \"   \"` and confirm both exit 1"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F2",
+      "description": "List todos",
+      "steps": [
+        "Add at least one todo, then run `node src/todo.mjs list`",
+        "Confirm each stored todo is printed with its id, title, and done status"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F3",
+      "description": "Mark a todo done",
+      "steps": [
+        "Add a todo, then run `node src/todo.mjs done <id>` for that todo",
+        "Run `node src/todo.mjs list` and confirm the todo is shown as done"
+      ],
+      "passes": false
+    }
+  ],
+  "invariants": [
+    {
+      "id": "todo-cli-coherent",
+      "description": "add/list/done share the same todos.json schema",
+      "features": [
+        "F1",
+        "F2",
+        "F3"
+      ],
+      "test": "node -e \"const fs=require('fs'); const p='src/todo.mjs'; if(!fs.existsSync(p)) process.exit(0); const s=fs.readFileSync(p,'utf8'); if(!s.includes('load(') || !s.includes('save(')) process.exit(1);\""
+    }
+  ]
+}
