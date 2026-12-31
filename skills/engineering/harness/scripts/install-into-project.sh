@@ -70,6 +70,7 @@ runtime_files=(
 	json-file.mjs
 	scheduler.mjs
 	scheduler-status.mjs
+	cleanup-worktrees.mjs
 	accept-features.mjs
 	measure-log.mjs
 	run-with-timeout.mjs

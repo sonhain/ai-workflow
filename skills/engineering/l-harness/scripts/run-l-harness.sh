@@ -28,6 +28,7 @@ usage() {
 	echo "ERROR: usage: run-l-harness.sh --status <task>"
 	echo "ERROR: usage: run-l-harness.sh --accept <id,id> --task <task>"
 	echo "ERROR: usage: run-l-harness.sh --accept <id,id> <task>"
+	echo "ERROR: usage: run-l-harness.sh --cleanup <runId> [--dry-run] [--include-integration]"
 	echo "ERROR: usage: run-l-harness.sh --doctor [task] [--agent agy|claude|codex|cursor]"
 	exit 1
 }
@@ -36,7 +37,10 @@ auto_flag=0
 status_mode=0
 doctor_mode=0
 accept_mode=0
+cleanup_mode=0
 accept_ids=""
+cleanup_run_id=""
+cleanup_args=()
 allow_mixed=0
 flag_agent=""
 resume_from=""
@@ -57,6 +61,20 @@ while [[ $# -gt 0 ]]; do
 			[[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: --accept requires comma-separated feature ids"; exit 1; }
 			accept_ids="$2"
 			shift 2
+			;;
+		--cleanup)
+			cleanup_mode=1
+			[[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: --cleanup requires a runId"; exit 1; }
+			cleanup_run_id="$2"
+			shift 2
+			;;
+		--dry-run)
+			cleanup_args+=(--dry-run)
+			shift
+			;;
+		--include-integration)
+			cleanup_args+=(--include-integration)
+			shift
 			;;
 		--task)
 			[[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: --task requires a task slug"; exit 1; }
@@ -102,7 +120,7 @@ while [[ $# -gt 0 ]]; do
 	esac
 done
 
-if [[ -z "$task" && "$doctor_mode" -ne 1 ]]; then
+if [[ -z "$task" && "$doctor_mode" -ne 1 && "$cleanup_mode" -ne 1 ]]; then
 	usage
 fi
 
@@ -240,6 +258,16 @@ if [[ "$accept_mode" -eq 1 ]]; then
 	export TASK="$task"
 	export TARGET_DIR="$repo_root"
 	node "$(to_native_path "${harness_scripts}/accept-features.mjs")" "$accept_ids"
+	exit $?
+fi
+
+if [[ "$cleanup_mode" -eq 1 ]]; then
+	if ! harness_scripts="$(find_harness)"; then
+		echo "ERROR: cannot find harness scripts for --cleanup"
+		exit 1
+	fi
+	export TARGET_DIR="$repo_root"
+	node "$(to_native_path "${harness_scripts}/cleanup-worktrees.mjs")" "$cleanup_run_id" "${cleanup_args[@]}"
 	exit $?
 fi
 

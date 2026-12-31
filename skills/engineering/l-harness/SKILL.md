@@ -169,6 +169,10 @@ bash <skill-dir>/scripts/run-l-harness.sh --accept <id,id> <task>
 
 `--accept` refuses to run inside a worker/generator environment.
 
+After a parallel run, remove merged feature worktrees with
+`--cleanup <runId>` (optional `--dry-run`, `--include-integration`). See
+`/harness` cleanup docs for the keep/remove rules.
+
 The helper prints a summary: final exit code, worktree path(s), branch(es),
 still-failing feature ids, the latest `EVAL FAIL` / `EVAL TIMEOUT` reasons,
 and the harness log summary.

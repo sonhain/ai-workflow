@@ -260,6 +260,26 @@ Each agent round and evaluation appends one JSON line to
 worktree branch. At the end the harness prints a summary of rounds,
 evals, PASS/FAIL, timeouts, duration, tokens, cost, and the log path.
 
+### Cleanup leftover worktrees
+
+After a parallel run, remove merged feature worktrees (never the
+integration worktree by default):
+
+```bash
+node <skill-dir>/scripts/cleanup-worktrees.mjs <runId>
+# or: bash <l-harness-skill-dir>/scripts/run-l-harness.sh --cleanup <runId>
+```
+
+`<runId>` is the directory name under `.worktrees/` (printed as part of
+the worktree path). A worker is removed only when its feature is
+`merged`, the worktree is clean, and every commit is reachable from the
+integration branch. Dirty trees, parked / awaiting_human / unfinished
+features, and unmerged commits are kept with a reason. Uses
+`git worktree remove` then `git worktree prune` (no `rm -rf`, no
+`--force`, no `branch -D`). `--dry-run` prints actions only.
+`--include-integration` also removes the integration worktree when it is
+clean and its branch is merged into `--base` (default `HEAD`).
+
 When `HARNESS_UI=1`, use `evaluator-ui.md`. Set `HARNESS_APP_CMD` and
 `HARNESS_APP_URL`. React/Vite example: `npm run dev -- --port 5173` and
 `http://127.0.0.1:5173`. Angular example: `npx ng serve --port 4200`
